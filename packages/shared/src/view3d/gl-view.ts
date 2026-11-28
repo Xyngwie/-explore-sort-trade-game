@@ -6,6 +6,8 @@
 import type { Mat4 } from "./mat4";
 import { cameraEye, cameraViewProj, type OrbitCamera } from "./camera";
 import { contextFallback, type GlKind, type View3dFallbackReason } from "./fallback";
+import { ShaderError, compileProgram, type View3dRenderer, type View3dRendererFactory } from "./gl-util";
+import { rotateCamera } from "./camera";
 
 export type OpenResult = { gl: WebGLRenderingContext | WebGL2RenderingContext; kind: GlKind } | { fail: View3dFallbackReason };
 
@@ -45,21 +47,8 @@ const BOX_VS = `attribute vec3 aPos; attribute vec3 aNrm; uniform mat4 uVP; unif
 void main(){ vec3 n = normalize(mat3(uM[0].xyz, uM[1].xyz, uM[2].xyz) * aNrm); vL = 0.35 + 0.65 * max(dot(n, normalize(vec3(0.4, 0.8, 0.3))), 0.0); gl_Position = uVP * uM * vec4(aPos, 1.0); }`;
 const BOX_FS = `precision mediump float; varying float vL; uniform vec3 uColor; void main(){ gl_FragColor = vec4(uColor * vL, 1.0); }`;
 
-export class ShaderError extends Error {}
-function program(gl: WebGLRenderingContext, vs: string, fs: string): WebGLProgram {
-  const sh = (type: number, src: string) => {
-    const s = gl.createShader(type);
-    if (!s) throw new ShaderError("createShader");
-    gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new ShaderError(gl.getShaderInfoLog(s) ?? "compile");
-    return s;
-  };
-  const p = gl.createProgram();
-  if (!p) throw new ShaderError("createProgram");
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new ShaderError(gl.getProgramInfoLog(p) ?? "link");
-  return p;
-}
+export { ShaderError };
+const program = compileProgram;
 
 /** World-sized ground (1400×1000, centred on the origin) and a unit box. */
 export const GROUND_W = 1400, GROUND_H = 1000;
@@ -130,3 +119,15 @@ export class GlView {
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 }
+
+/** Probe screen (PR-1): the slowly turning ground + box. */
+export const probeFactory = (cam: OrbitCamera): View3dRendererFactory => (gl, kind, canvas) => {
+  const v = new GlView(gl, kind, canvas);
+  const r: View3dRenderer = {
+    get lost() { return v.lost; }, set lost(x: boolean) { v.lost = x; },
+    resize: (w, h, d, c) => v.resize(w, h, d, c),
+    render: (dt) => { rotateCamera(cam, 0.25 * (dt > 0 && dt < 1000 ? dt / 1000 : 0)); v.render(cam); },
+    dispose: () => v.dispose(),
+  };
+  return r;
+};

@@ -8,8 +8,8 @@ import {
   FrameGovernor, VIEW3D_CONTEXT_LOST_MS, effectiveView3d, onboardingActive, readFallback, readView3dPref, toggleVisible,
   writeFallback, writeView3dPref, type View3dFallbackReason, type View3dMode,
 } from "./fallback";
-import { newOrbitCamera, rotateCamera, type OrbitCamera } from "./camera";
-import type { GlView } from "./gl-view";
+import { newOrbitCamera, type OrbitCamera } from "./camera";
+import type { View3dRenderer, View3dRendererFactory } from "./gl-util";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export type HoleRect = { x: number; y: number; w: number; h: number };
@@ -18,8 +18,10 @@ export type View3dOptions = {
   doc: Document;
   storage: Store | null;
   session: Store | null;
-  /** Probe screen only in PR-1 (`?view3d=probe`); later PRs turn it on per screen. */
-  probe: boolean;
+  /** Probe screen (`?view3d=probe`, PR-1). */
+  probe?: boolean;
+  /** Screens that have a 3D view (PR-2a: the sortie map). Asked on every 2D draw; null = no 3D on this screen. */
+  screen?: (f: Frame) => View3dScreen | null;
   /** True while the new-game intro is unfinished (#332): no toggle, no 3D. */
   onboarding: () => boolean;
   /** Redraw the 2D surface (the hole appears/disappears). */
@@ -31,6 +33,12 @@ export type View3dOptions = {
   now?: () => number;
 };
 export type Frame = { width: number; height: number; dpr: number };
+/**
+ * One screen with a 3D view. `domToggle`: the corner DOM toggle (probe); screens that draw their own
+ * toggle in the 2D canvas set false. `clearHole`: the controller clears the hole in the 2D canvas
+ * (false when the screen clears it itself and draws an overlay on top). `load`: the lazy renderer.
+ */
+export type View3dScreen = { id: string; hole: HoleRect; domToggle: boolean; clearHole: boolean; load?: () => Promise<View3dRendererFactory> };
 export const probeHole = (f: Frame): HoleRect => ({ x: Math.round(f.width * 0.2), y: Math.round(f.height * 0.28), w: Math.round(f.width * 0.6), h: Math.round(f.height * 0.34) });
 
 export class View3dController {
@@ -38,7 +46,11 @@ export class View3dController {
   private pref: View3dMode;
   private fallback: View3dFallbackReason | null;
   private glCanvas: HTMLCanvasElement | null = null;
-  private view: GlView | null = null;
+  private view: View3dRenderer | null = null;
+  private screenCur: View3dScreen | null = null;
+  private runningId: string | null = null;
+  private loading = false;
+  private shown = false;
   private kind: "webgl2" | "webgl1" | null = null;
   private raf = 0;
   private lastT = 0;
@@ -85,32 +97,44 @@ export class View3dController {
   /** True while a WebGL view is up and drawing under the hole. */
   get active(): boolean { return !!this.view && !!this.glCanvas && !this.fallback; }
   get hole(): HoleRect | null { return this.active ? this.box : null; }
+  /** Id of the screen whose 3D view is drawing now (null = 2D). */
+  get activeScreen(): string | null { return this.active ? this.runningId : null; }
+  /** Whether a 2D/3D toggle may be shown on the current screen (not during onboarding, #332). */
+  get toggleShown(): boolean { return this.shown; }
   private now(): number { return this.o.now ? this.o.now() : performance.now(); }
-  private allowed(): boolean {
+  private allowed(screen: View3dScreen | null): boolean {
     const t = this.now();
     if (t - this.onboardingAt > 1000) { this.onboardingNow = this.o.onboarding(); this.onboardingAt = t; }
-    return toggleVisible({ screenHas3d: this.o.probe, onboarding: this.onboardingNow });
+    return toggleVisible({ screenHas3d: !!screen, onboarding: this.onboardingNow });
+  }
+  private screenFor(f: Frame): View3dScreen | null {
+    if (this.o.screen) { const s = this.o.screen(f); if (s) return s; }
+    return this.o.probe ? { id: "probe", hole: probeHole(f), domToggle: true, clearHole: true } : null;
   }
 
   /** Called from the 2D draw: places the WebGL canvas and the toggle, then clears the hole in the 2D canvas. */
   layout(f: Frame, ctx: { clearRect(x: number, y: number, w: number, h: number): void }): void {
     this.frame = f;
-    const ok = this.allowed();
-    if (!ok && (this.view || this.starting)) this.stop();
-    this.el.hidden = !ok;
+    const screen = this.screenFor(f);
+    const ok = this.allowed(screen);
+    this.shown = ok;
+    if ((!ok || screen?.id !== this.runningId) && (this.view || this.loading)) this.stop();
+    this.screenCur = ok ? screen : null;
+    this.el.hidden = !(ok && screen?.domToggle);
     this.syncToggle();
-    if (!ok || !this.glCanvas) return;
-    this.box = probeHole(f);
+    if (ok && this.mode === "3d" && !this.view && !this.loading) void this.start();
+    if (!ok || !screen || !this.glCanvas) return;
+    this.box = screen.hole;
     const c = this.glCanvas.style, b = this.box;
     c.left = `${b.x}px`; c.top = `${b.y}px`; c.width = `${b.w}px`; c.height = `${b.h}px`;
     this.view?.resize(b.w, b.h, f.dpr, this.gov.dprCap);
-    if (this.active) ctx.clearRect(b.x, b.y, b.w, b.h);
+    if (this.active && screen.clearHole) ctx.clearRect(b.x, b.y, b.w, b.h);
   }
 
   setMode(m: View3dMode): void {
     if (this.disposed) return;
     this.pref = m; writeView3dPref(this.o.storage, m);
-    if (m === "3d") { this.fallback = null; writeFallback(this.o.session, null); this.toast.hidden = true; void this.start(); }
+    if (m === "3d") { this.fallback = null; writeFallback(this.o.session, null); this.toast.hidden = true; if (this.screenCur) void this.start(); }
     else this.stop();
     this.syncToggle(); this.o.invalidate();
   }
@@ -124,28 +148,38 @@ export class View3dController {
   }
 
   private async start(): Promise<void> {
-    if (this.view || this.disposed) return;
+    const screen = this.screenCur;
+    if (this.view || this.loading || this.disposed || !screen) return;
     const token = ++this.starting;
+    this.loading = true;
     let mod: typeof import("./gl-view");
-    try { mod = await import("./gl-view"); } catch { return this.fail("unavailable"); }
-    if (token !== this.starting || this.disposed || this.mode !== "3d") return;
+    let make: View3dRendererFactory;
+    try {
+      mod = await import("./gl-view");
+      make = screen.load ? await screen.load() : mod.probeFactory(this.camera);
+    } catch { if (token === this.starting) { this.loading = false; this.fail("unavailable"); } return; }
+    if (token !== this.starting) return;
+    this.loading = false;
+    if (this.disposed || this.mode !== "3d" || this.screenCur?.id !== screen.id) return;
     const canvas = this.o.doc.createElement("canvas");
     canvas.id = "wl-gl"; canvas.setAttribute("aria-hidden", "true");
     canvas.style.cssText = "position:absolute;pointer-events:none;z-index:0;display:block";
     const opened = mod.openGl(canvas, this.o.allowSoftware === true);
     if ("fail" in opened) return this.fail(opened.fail);
-    let view: GlView;
-    try { view = new mod.GlView(opened.gl, opened.kind, canvas); } catch { return this.fail("shader_failed"); }
+    let view: View3dRenderer;
+    try { view = make(opened.gl, opened.kind, canvas); } catch { return this.fail("shader_failed"); }
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (this.view) this.view.lost = true; this.lostTimer = setTimeout(() => this.fail("context_lost"), VIEW3D_CONTEXT_LOST_MS); });
     canvas.addEventListener("webglcontextrestored", () => {
       if (this.lostTimer) { clearTimeout(this.lostTimer); this.lostTimer = null; }
-      try { this.view = new mod.GlView(opened.gl, opened.kind, canvas); this.o.invalidate(); } catch { this.fail("shader_failed"); }
+      if (this.glCanvas !== canvas) return;
+      try { this.view = make(opened.gl, opened.kind, canvas); this.o.invalidate(); } catch { this.fail("shader_failed"); }
     });
     // Under the 2D canvas: same parent, inserted before it.
     const two = this.o.doc.getElementById("wl-canvas");
     if (two?.parentElement) two.parentElement.insertBefore(canvas, two); else this.o.doc.body.prepend(canvas);
     canvas.dataset.gl = opened.kind;
-    this.glCanvas = canvas; this.view = view; this.kind = opened.kind;
+    canvas.dataset.screen = screen.id;
+    this.glCanvas = canvas; this.view = view; this.kind = opened.kind; this.runningId = screen.id;
     this.gov = new FrameGovernor(); this.lastT = 0; this.frames = 0;
     this.syncToggle(); this.o.invalidate();
     this.loop();
@@ -166,8 +200,7 @@ export class View3dController {
         const a = this.gov.feed(dt);
         if (a === "fallback") return this.fail("slow");
       }
-      rotateCamera(this.camera, 0.25 * (dt > 0 && dt < 1000 ? dt / 1000 : 0));
-      this.view.render(this.camera);
+      this.view.render(dt);
       if (this.glCanvas && ++this.frames % 8 === 1) { this.glCanvas.dataset.frames = String(this.frames); this.glCanvas.dataset.dprCap = String(this.gov.dprCap); }
       this.loop();
     });
@@ -175,11 +208,14 @@ export class View3dController {
 
   private stop(): void {
     this.starting++;
+    this.loading = false;
+    const was = this.view;
     if (this.raf) { this.o.doc.defaultView!.cancelAnimationFrame(this.raf); this.raf = 0; }
     if (this.lostTimer) { clearTimeout(this.lostTimer); this.lostTimer = null; }
     try { this.view?.dispose(); } catch { /* lost */ }
     this.glCanvas?.remove();
-    this.view = null; this.glCanvas = null; this.kind = null; this.box = null;
+    this.view = null; this.glCanvas = null; this.kind = null; this.box = null; this.runningId = null;
+    if (was) this.o.invalidate();
   }
 
   /** Back to 2D for this session (plan §6) with a short toast; choosing 3D again retries. */
