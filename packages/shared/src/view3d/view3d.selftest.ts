@@ -4,7 +4,7 @@ import { VIEW3D_PRESET_BIRD, VIEW3D_PRESET_DEFAULT, applyCameraPreset, setCamera
 import {
   FrameGovernor, VIEW3D_FALLBACK_KEY, VIEW3D_PREF_KEY, contextFallback, effectiveView3d, onboardingActive, pickGlKind, readFallback, readView3dPref, toggleVisible, writeFallback, writeView3dPref,
 } from "./fallback";
-import { probeHole } from "./controller";
+import { probeHole, View3dController } from "./controller";
 import { isPlayLogTrackedKey } from "../play-log-browser";
 
 const near = (a: number, b: number, e = 1e-4, m = "") => assert.ok(Math.abs(a - b) <= e, `${m} ${a} vs ${b}`);
@@ -91,6 +91,21 @@ const near = (a: number, b: number, e = 1e-4, m = "") => assert.ok(Math.abs(a - 
   assert.equal(feed(g, 40, 3.1), "fallback", "lowest tier slow → fall back");
   g = new FrameGovernor(); assert.equal(feed(g, 40, 2.5), "none", "under 3 s of slowness does not trip");
   g = new FrameGovernor(); for (let i = 0; i < 60; i++) g.feed(50); g.reset(); assert.equal(feed(g, 16, 3.1), "none");
+  // A lower DPR takes effect at once, without waiting for a 2D redraw (a still screen; #381 audit).
+  {
+    const el = (): Record<string, unknown> => ({ style: { cssText: "" }, dataset: {}, hidden: false, textContent: "", setAttribute() {}, appendChild() {}, addEventListener() {}, querySelectorAll: () => [], remove() {} });
+    const doc = { createElement: el, body: { append() {}, prepend() {} }, getElementById: () => null, visibilityState: "visible", defaultView: { setTimeout: () => 0, requestAnimationFrame: () => 0, cancelAnimationFrame() {} } } as unknown as Document;
+    const ctl = new View3dController({ doc, storage: null, session: null, probe: true, onboarding: () => false, invalidate: () => {} });
+    const sizes: number[] = []; let renders = 0, disposed = 0;
+    const fake = { lost: false, resize: (_w: number, _h: number, _d: number, cap: number) => { sizes.push(cap); }, render: () => { renders++; }, dispose: () => { disposed++; } };
+    const raw = ctl as unknown as Record<string, unknown>;
+    raw.view = fake; raw.glCanvas = el(); raw.box = { x: 0, y: 0, w: 300, h: 200 }; raw.frame = { width: 800, height: 600, dpr: 2 };
+    const run = (secs: number) => { for (let t = 0; t < secs * 1000; t += 40) if (!ctl.frameStep(40)) return false; return true; };
+    assert.equal(run(3.1), true); assert.deepEqual(sizes, [1.5], "DPR 2 → 1.5 resized right away (no layout call)");
+    assert.equal(run(3.1), true); assert.deepEqual(sizes, [1.5, 1], "then 1.5 → 1");
+    assert.equal(run(3.1), false); assert.equal(ctl.fallbackReason, "slow"); assert.equal(disposed, 1);
+    assert.ok(renders > 100);
+  }
   // Median, not mean: occasional spikes in a 60 fps run do not trip it.
   g = new FrameGovernor(); let a = "none"; for (let i = 0; i < 400; i++) { const r = g.feed(i % 10 === 0 ? 120 : 16); if (r !== "none") a = r; } assert.equal(a, "none");
   assert.equal(g.feed(5000), "none", "a long gap (hidden tab) is not a frame"); assert.equal(g.feed(NaN), "none");

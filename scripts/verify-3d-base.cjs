@@ -107,6 +107,10 @@ const CONFIGS = [
         await seed(p, true);
         await open(p, "?view3d=probe");
         await press(p, "#wl-view3d-toggle button[data-mode=\"3d\"]");
+        // The lower DPR applies at once on a still screen (no 2D redraw needed): backing store = CSS size × min(dpr, 1.5).
+        await p.waitForFunction(() => { const g = document.getElementById("wl-gl"); return g && g.dataset.dprCap === "1.5"; }, null, { timeout: 30000 });
+        const back = await p.evaluate(() => { const g = document.getElementById("wl-gl"); return { w: g.width, css: parseFloat(g.style.width), dpr: window.devicePixelRatio }; });
+        assert.equal(back.w, Math.max(1, Math.round(back.css * Math.max(0.5, Math.min(back.dpr, 1.5)))), `${cfg.name}: DPR 1.5 applied at once ${JSON.stringify(back)}`);
         await p.waitForFunction(() => document.getElementById("wl-view3d-toggle").dataset.fallback === "slow", null, { timeout: 90000 });
         const s = await st(p); assert.deepEqual([s.mode, s.gl, s.toast], ["2d", null, "slow"], `${cfg.name}: slow → 2D ${JSON.stringify(s)}`);
         await ctx.close();

@@ -159,19 +159,31 @@ export class View3dController {
       if (this.o.doc.visibilityState === "hidden") { this.lastT = 0; this.gov.reset(); this.loop(); return; }
       const dt = this.lastT ? t - this.lastT : 0;
       this.lastT = t;
-      if (this.o.fakeFrameMs != null && dt > 0) {
-        const a = this.gov.feed(this.o.fakeFrameMs);
-        if (a === "fallback") return this.fail("slow");
-      } else if (dt > 0) {
-        const a = this.gov.feed(dt);
-        if (a === "fallback") return this.fail("slow");
-      }
-      rotateCamera(this.camera, 0.25 * (dt > 0 && dt < 1000 ? dt / 1000 : 0));
-      this.view.render(this.camera);
-      if (this.glCanvas && ++this.frames % 8 === 1) { this.glCanvas.dataset.frames = String(this.frames); this.glCanvas.dataset.dprCap = String(this.gov.dprCap); }
+      if (!this.frameStep(dt)) return;
       this.loop();
     });
   };
+
+  /**
+   * One rAF frame (split out for the selftest): feed the governor, apply a lower DPR at once (a still
+   * screen may not redraw the 2D layer for a long time, so waiting for `layout` would keep the slow
+   * backing store until the fallback), then render. False when it fell back to 2D.
+   */
+  frameStep(dt: number): boolean {
+    if (!this.view) return false;
+    if (dt > 0) {
+      const a = this.gov.feed(this.o.fakeFrameMs != null ? this.o.fakeFrameMs : dt);
+      if (a === "fallback") { this.fail("slow"); return false; }
+      if (a === "lower_quality" && this.box) {
+        this.view.resize(this.box.w, this.box.h, this.frame.dpr, this.gov.dprCap);
+        if (this.glCanvas) this.glCanvas.dataset.dprCap = String(this.gov.dprCap);
+      }
+    }
+    rotateCamera(this.camera, 0.25 * (dt > 0 && dt < 1000 ? dt / 1000 : 0));
+    this.view.render(this.camera);
+    if (this.glCanvas && ++this.frames % 8 === 1) { this.glCanvas.dataset.frames = String(this.frames); this.glCanvas.dataset.dprCap = String(this.gov.dprCap); }
+    return true;
+  }
 
   private stop(): void {
     this.starting++;
