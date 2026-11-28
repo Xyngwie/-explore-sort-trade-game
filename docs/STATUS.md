@@ -1,6 +1,6 @@
 ## 3D 出撃地図 PR-2a（2026-11-28・神宮決定）
-- Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃地図の 3D（静止カメラ）。地図右上の「2D｜3D」（canvas に描く）・文字は 2D の層・3D のタップは地面へ → [3D_SORTIE_MAP_V0.md](3D_SORTIE_MAP_V0.md)。細部 1〜16 は神宮決定 2026-11-28（3=B・15=B、ほかは A）
-- Status: 既定 2D・2D の描画は変更なし。保存形式・チェックポイント・#332 は変更なし。カメラ操作と 3 モードは PR-2b、ミニマップは PR-2c。★で仮に実装し、回答がそろって CI が緑になったらマージ
+- Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃地図の 3D（静止カメラ）。地図右上の「2D｜3D」（canvas に描く）・文字は 2D の層・3D のタップは地面へ → [3D_SORTIE_MAP_V0.md](3D_SORTIE_MAP_V0.md)。細部 1〜16・N1〜N5 は神宮決定 2026-11-28（3=B・15=B、N5=B、ほかは A）
+- Status: 既定 2D・2D の描画は変更なし。保存形式・チェックポイント・#332 は変更なし。カメラ操作と 3 モードは PR-2b、ミニマップは PR-2c。回答はそろった。CI が緑になったらマージ。CI への verify-3d-base / verify-3d-sortie-map 追加は、N5 の workflow scope を足してから push する
 
 ## 3D の土台 PR-1（2026-11-28・神宮決定）
 - Who: Grok Bot（参謀経由の神宮の指示）／ What: 手書き WebGL の土台・2D/3D トグル（試験画面 `?view3d=probe`）・自動 2D 復帰 → [3D_BASE_V0.md](3D_BASE_V0.md)。ゲームの規則は変えない
