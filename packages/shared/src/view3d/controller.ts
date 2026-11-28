@@ -88,7 +88,7 @@ export class View3dController {
     this.toast.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 128px);z-index:21;padding:8px 12px;border-radius:8px;background:#161b22;border:1px solid #30363d;color:#e6edf3;font:13px system-ui,sans-serif";
     doc.body.append(this.el, this.toast);
     this.syncToggle();
-    if (this.mode === "3d" && this.allowed()) void this.start();
+    // 3D starts from `layout`, once the screen with a 3D view is known.
   }
 
   /** What is drawn now: 3D only when chosen and nothing failed this session. */
@@ -193,18 +193,30 @@ export class View3dController {
       if (this.o.doc.visibilityState === "hidden") { this.lastT = 0; this.gov.reset(); this.loop(); return; }
       const dt = this.lastT ? t - this.lastT : 0;
       this.lastT = t;
-      if (this.o.fakeFrameMs != null && dt > 0) {
-        const a = this.gov.feed(this.o.fakeFrameMs);
-        if (a === "fallback") return this.fail("slow");
-      } else if (dt > 0) {
-        const a = this.gov.feed(dt);
-        if (a === "fallback") return this.fail("slow");
-      }
-      this.view.render(dt);
-      if (this.glCanvas && ++this.frames % 8 === 1) { this.glCanvas.dataset.frames = String(this.frames); this.glCanvas.dataset.dprCap = String(this.gov.dprCap); }
+      if (!this.frameStep(dt)) return;
       this.loop();
     });
   };
+
+  /**
+   * One rAF frame (split out for the selftest): feed the governor, apply a lower DPR at once (a still
+   * screen may not redraw the 2D layer for a long time, so waiting for `layout` would keep the slow
+   * backing store until the fallback), then render. False when it fell back to 2D.
+   */
+  frameStep(dt: number): boolean {
+    if (!this.view) return false;
+    if (dt > 0) {
+      const a = this.gov.feed(this.o.fakeFrameMs != null ? this.o.fakeFrameMs : dt);
+      if (a === "fallback") { this.fail("slow"); return false; }
+      if (a === "lower_quality" && this.box) {
+        this.view.resize(this.box.w, this.box.h, this.frame.dpr, this.gov.dprCap);
+        if (this.glCanvas) this.glCanvas.dataset.dprCap = String(this.gov.dprCap);
+      }
+    }
+    this.view.render(dt);
+    if (this.glCanvas && ++this.frames % 8 === 1) { this.glCanvas.dataset.frames = String(this.frames); this.glCanvas.dataset.dprCap = String(this.gov.dprCap); }
+    return true;
+  }
 
   private stop(): void {
     this.starting++;
