@@ -45,7 +45,7 @@ const CONFIGS = [
         await p.waitForTimeout(1500);
       };
       const open = async (p, q) => { await p.goto(local + "canvas/" + q); await p.waitForFunction(() => !!window.__wlCanvas, null, { timeout: 15000 }); await settle(p); await p.waitForTimeout(300); };
-      const st = (p) => p.evaluate(() => { const t = document.getElementById("wl-view3d-toggle"), g = document.getElementById("wl-gl"); return { toggle: !!t && !t.hidden, mode: t && t.dataset.mode, fallback: t ? t.dataset.fallback || null : null, gl: g ? g.dataset.gl : null, frames: g ? +g.dataset.frames || 0 : 0, dprCap: g ? g.dataset.dprCap : null, toast: (() => { const x = document.getElementById("wl-view3d-toast"); return x && !x.hidden ? x.dataset.reason : null; })(), pref: localStorage.getItem("estg.view3d"), sess: sessionStorage.getItem("estg.view3d.fallback") }; });
+      const st = (p) => p.evaluate(() => { const t = document.getElementById("wl-view3d-toggle"), g = document.getElementById("wl-gl"); return { toggle: !!t && !t.hidden, shown: !!t && t.getBoundingClientRect().width > 0, mode: t && t.dataset.mode, fallback: t ? t.dataset.fallback || null : null, gl: g ? g.dataset.gl : null, frames: g ? +g.dataset.frames || 0 : 0, dprCap: g ? g.dataset.dprCap : null, toast: (() => { const x = document.getElementById("wl-view3d-toast"); return x && !x.hidden ? x.dataset.reason : null; })(), pref: localStorage.getItem("estg.view3d"), sess: sessionStorage.getItem("estg.view3d.fallback") }; });
       const saveState = (p) => p.evaluate(([k, c]) => JSON.stringify([localStorage.getItem(k), localStorage.getItem(c)]), [K, CK]);
 
       // A. software WebGL allowed (test hook), full flow
@@ -53,12 +53,12 @@ const CONFIGS = [
         const { ctx, p, errors } = await mk(() => { window.__estgView3dTest = { allowSoftware: true }; });
         await seed(p, false);
         await open(p, "");
-        let s = await st(p); assert.deepEqual([s.toggle, s.gl], [false, null], `${cfg.name}: no probe → no toggle, no GL`);
+        let s = await st(p); assert.deepEqual([s.toggle, s.shown, s.gl], [false, false, null], `${cfg.name}: no probe → no toggle, no GL`);
         await open(p, "?view3d=probe");
-        s = await st(p); assert.equal(s.toggle, false, `${cfg.name}: no toggle during #332 onboarding`); assert.equal(s.gl, null);
+        s = await st(p); assert.equal(s.toggle, false, `${cfg.name}: no toggle during #332 onboarding`); assert.equal(s.shown, false, `${cfg.name}: toggle really invisible during onboarding`); assert.equal(s.gl, null);
         await seed(p, true);
         await open(p, "?view3d=probe");
-        s = await st(p); assert.deepEqual([s.toggle, s.mode, s.gl, s.pref], [true, "2d", null, null], `${cfg.name}: toggle shown after onboarding, default 2D`);
+        s = await st(p); assert.deepEqual([s.toggle, s.shown, s.mode, s.gl, s.pref], [true, true, "2d", null, null], `${cfg.name}: toggle shown after onboarding, default 2D`);
         const save0 = await saveState(p);
         await press(p, "#wl-view3d-toggle button[data-mode=\"3d\"]");
         await p.waitForFunction(() => { const g = document.getElementById("wl-gl"); return g && +g.dataset.frames > 8; }, null, { timeout: 30000 });
