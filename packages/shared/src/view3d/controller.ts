@@ -74,7 +74,7 @@ export class View3dController {
     this.el.id = "wl-view3d-toggle"; this.el.setAttribute("role", "group"); this.el.setAttribute("aria-label", "表示切替");
     this.el.hidden = true;
     const c = o.corner ?? "br", v = c[0] === "t" ? "top:calc(env(safe-area-inset-top,0px) + 8px)" : "bottom:calc(env(safe-area-inset-bottom,0px) + 76px)", h = c[1] === "l" ? "left:8px" : "right:8px";
-    this.el.style.cssText = `position:fixed;${v};${h};z-index:20;display:flex;border:1px solid #30363d;border-radius:8px;overflow:hidden;background:#0d1117;font:600 13px system-ui,sans-serif`;
+    this.el.style.cssText = `position:fixed;${v};${h};z-index:20;display:none;border:1px solid #30363d;border-radius:8px;overflow:hidden;background:#0d1117;font:600 13px system-ui,sans-serif`;
     for (const m of ["2d", "3d"] as const) {
       const b = doc.createElement("button");
       b.type = "button"; b.dataset.mode = m; b.textContent = m === "2d" ? "2D" : "3D";
@@ -140,6 +140,8 @@ export class View3dController {
   }
 
   private syncToggle(): void {
+    // Inline display wins over the [hidden] attribute, so set it from `hidden` (the toggle must really vanish, e.g. during onboarding #332).
+    this.el.style.display = this.el.hidden ? "none" : "flex";
     const eff = this.mode;
     this.el.dataset.mode = eff;
     if (this.fallback) this.el.dataset.fallback = this.fallback; else delete this.el.dataset.fallback;
