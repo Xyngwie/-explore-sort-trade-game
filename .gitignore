@@ -12,3 +12,4 @@ packages/*/dist/
 
 # Python (tools/audio)
 __pycache__/
+verify-3d-shots/

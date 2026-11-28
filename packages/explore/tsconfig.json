@@ -16,6 +16,7 @@
   ],
   "exclude": [
     "src/selftest.ts",
+    "src/map3d.selftest.ts",
     "src/mapZoom.selftest.ts",
     "src/mapSize.selftest.ts",
     "src/wideMap.selftest.ts",
