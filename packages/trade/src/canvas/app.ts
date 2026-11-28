@@ -34,6 +34,8 @@ import {
   drawResourceHud,
   drawShellTabs,
   loadHubSaveFromLocalStorage,
+  View3dController,
+  onboardingActive,
   playLogBlocked,
   playLogNavigate,
   resolveModuleBaseUrl,
@@ -460,6 +462,8 @@ export function mountCanvasApp(doc: Document = document): void {
     }
   };
 
+  // 3D base (docs/3D_BASE_V0.md PR-1, 神宮決定 2026-11-28): the probe screen only (`?view3d=probe`); null otherwise, so nothing else changes.
+  let view3d: View3dController | null = null;
   const surface = new CanvasSurface(canvas, {
     blocked: () => playLogBlocked(),
     // Debug area open: the page scrolls between the canvas and the area (#353 B3).
@@ -475,10 +479,21 @@ export function mountCanvasApp(doc: Document = document): void {
       else if (current === "dock" && dock) dock.draw(ui, frame);
       else { start.draw(ui, frame); audioToggle(ui, audioToggleRect(frame)); }
       placeInput(frame);
+      view3d?.layout({ width: frame.width, height: frame.height, dpr: frame.dpr }, ui.context);
       audio?.setBgm(sceneBgm());
       if (current === "explore" && explore) for (const id of drainSortieSfx(explore.world)) audio?.sfx(id as SfxId);
     },
   });
+  if (new URLSearchParams(win.location.search).get("view3d") === "probe") {
+    const test = (win as unknown as { __estgView3dTest?: { allowSoftware?: boolean; fakeFrameMs?: number } }).__estgView3dTest;
+    let ls: Storage | null = null, ss: Storage | null = null;
+    try { ls = win.localStorage; ss = win.sessionStorage; } catch { /* private mode */ }
+    view3d = new View3dController({
+      doc, storage: ls, session: ss, probe: true, invalidate: () => surface.invalidate(),
+      onboarding: () => onboardingActive(loadHubSaveFromLocalStorage()?.hub ?? null),
+      allowSoftware: test?.allowSoftware, fakeFrameMs: test?.fakeFrameMs,
+    });
+  }
   // Browsers allow sound only after a gesture: the first tap or key starts the audio.
   const unlockAudio = () => audio?.unlock();
   canvas.addEventListener("pointerdown", unlockAudio, { capture: true });

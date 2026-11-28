@@ -65,3 +65,4 @@ export * from "./mech-gauge";
 export * from "./sortie-guard-guide";
 export * from "./canvas-ui";
 export * from "./audio";
+export * from "./view3d";
