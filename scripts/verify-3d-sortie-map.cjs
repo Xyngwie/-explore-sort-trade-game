@@ -86,7 +86,9 @@ const CONFIGS = [
         const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0);
         const d = x.getImageData(0, 0, c.width, c.height).data; let light = 0, blue = 0; const n = d.length / 4;
         for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], bl = d[i + 2]; if (r + g + bl > 540) light++; if (bl > r + 60 && bl > 150) blue++; }
-        return { light: light / n, blue: blue / n };
+        const s = document.createElement("canvas"); s.width = 64; s.height = 36; const sx = s.getContext("2d"); sx.drawImage(img, 0, 0, 64, 36);
+        const small = Array.from(sx.getImageData(0, 0, 64, 36).data.filter((_, i) => i % 4 !== 3));
+        return { light: light / n, blue: blue / n, small };
       }, fs.readFileSync(file).toString("base64"));
 
       // To a sortie with the debug seed (localhost = debug mode), as verify-canvas-explore does.
@@ -130,9 +132,10 @@ const CONFIGS = [
       assert.ok(Math.abs(g.x - m0.x) < 1.5 && Math.abs(g.y - m0.y) < 1.5 && Math.abs(g.w - (m1.x - m0.x)) < 1.5 && Math.abs(g.h - (m1.y - m0.y)) < 1.5, `${cfg.name}: WebGL under the map ${JSON.stringify([g, m0, m1])}`);
       assert.equal(e1.phase, "sortie");
       const p3d = await pixels(await mapShot("3d"));
-      assert.ok(p3d.light > 0.03, `${cfg.name}: white shell ground visible ${JSON.stringify(p3d)}`);
-      assert.ok(p3d.blue > 0.0003, `${cfg.name}: blue squad visible ${JSON.stringify(p3d)}`);
-      assert.ok(Math.abs(p3d.light - p2d.light) > 0.02, `${cfg.name}: the map picture changed ${JSON.stringify([p2d, p3d])}`);
+      assert.ok(p3d.light > 0.03, `${cfg.name}: white shell ground visible ${p3d.light}`);
+      assert.ok(p3d.blue > 0.0003, `${cfg.name}: blue squad visible ${p3d.blue}`);
+      const diff = p3d.small.reduce((a, x, i) => a + Math.abs(x - p2d.small[i]), 0) / p3d.small.length;
+      assert.ok(diff > 8, `${cfg.name}: the map picture changed (mean diff ${diff.toFixed(1)})`);
       // Taps in 3D: the move point is the ground point under the finger.
       let moved = null;
       for (const [fx, fy] of [[0.5, 0.3], [0.3, 0.35], [0.7, 0.4], [0.5, 0.7]]) {
@@ -150,9 +153,20 @@ const CONFIGS = [
       assert.ok(!(await hub()).includes("view3d"), `${cfg.name}: no 3D key in the save`);
 
       // Reload: the sortie resumes from its checkpoint, still in 3D.
-      await p.reload(); await ready();
+      await p.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        delete document.visibilityState;
+      });
+      await settle();
+      await p.reload();
+      try { await ready(); } catch (err) { console.error("RELOAD_STATE", JSON.stringify(await p.evaluate(() => ({ url: location.href, canvas: !!window.__wlCanvas, blocker: (document.getElementById("play-log-blocker") || {}).textContent || null, pending: window.__pending && window.__pending() })))); throw err; }
+      if (await region("start:go")) { await tap("start:go"); await settle(); }
       await p.waitForFunction(() => window.__wlCanvas.explore() && window.__wlCanvas.explore().phase === "sortie", null, { timeout: 20000 });
       await p.waitForFunction(() => window.__wlCanvas.view3d().active === "map", null, { timeout: 30000 });
+      if ((await ex()).paused) { const e2 = await ex(), c = await toClient({ x: e2.map.x + e2.map.w / 2, y: e2.map.y + e2.map.h / 2 }); await tapAt(c.x, c.y); } // resumed paused: one tap resumes
+      assert.equal((await ex()).paused, false);
+      await mapShot("3d-resumed");
       // → 2D: WebGL canvas removed, the canvas is the only control again.
       v = await v3();
       const t2 = await toClient({ x: v.toggle.x + v.toggle.w * 0.25, y: v.toggle.y + v.toggle.h / 2 });
@@ -161,7 +175,7 @@ const CONFIGS = [
       assert.equal((await v3()).mode, "2d");
       assert.deepEqual(await controls(), ["canvas#wl-canvas"], `${cfg.name}: back to 2D`);
       assert.deepEqual(errors, [], `${cfg.name}: page errors`);
-      results.push({ config: cfg.name, status: "PASS", light2d: +p2d.light.toFixed(3), light3d: +p3d.light.toFixed(3), labels: v.labels });
+      results.push({ config: cfg.name, status: "PASS", diff: +diff.toFixed(1), light3d: +p3d.light.toFixed(3), labels: v.labels });
       await ctx.close();
     }
   } finally { await b.close(); server.close(); }
