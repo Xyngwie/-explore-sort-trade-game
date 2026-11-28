@@ -5,7 +5,8 @@
  */
 import { compileProgram, type GlContext, type View3dRenderer, type View3dRendererFactory } from "@estg/shared";
 import type { World } from "../types";
-import { buildMap3dScene, mapViewProj, type Box3, type Decal, type Rgba } from "./scene";
+import { cameraEye } from "@estg/shared";
+import { buildMap3dScene, mapCamera3d, mapViewProj, type Box3, type Decal, type Rgba } from "./scene";
 
 export type Map3dSource = () => { world: World; view: { x: number; y: number; w: number; h: number } } | null;
 
@@ -95,6 +96,7 @@ class Map3dRenderer implements View3dRenderer {
   private gp: WebGLProgram; private lp: WebGLProgram; private fp: WebGLProgram;
   private buf: WebGLBuffer;
   private cssW = 1; private cssH = 1;
+  private xr = new Floats();
   private lit = new Floats(); private glass = new Floats(); private dec = new Floats(); private beads = new Floats();
   constructor(private readonly gl: GlContext, private readonly canvas: HTMLCanvasElement, private readonly source: Map3dSource) {
     this.gp = compileProgram(gl, GROUND_VS, GROUND_FS);
@@ -130,7 +132,7 @@ class Map3dRenderer implements View3dRenderer {
     const src = this.source();
     if (!src) return;
     const vp = mapViewProj(src.view, this.cssW / this.cssH);
-    const scene = buildMap3dScene(src.world, src.view);
+    const scene = buildMap3dScene(src.world, src.view, cameraEye(mapCamera3d(src.view, this.cssW / this.cssH)));
     // Ground (field only; outside stays dark like 2D).
     const fl = scene.field;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -161,6 +163,10 @@ class Map3dRenderer implements View3dRenderer {
     this.draw(this.lp, this.beads, 10, true);
     gl.enable(gl.BLEND); gl.depthMask(false);
     this.draw(this.lp, this.glass, 10, true);
+    // 4: units fully hidden behind a placed shield show through faintly (no depth test).
+    this.xr.reset();
+    for (const b of scene.xray) pushBox(this.xr, b);
+    if (this.xr.n) { gl.disable(gl.DEPTH_TEST); this.draw(this.lp, this.xr, 10, true); gl.enable(gl.DEPTH_TEST); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
   dispose(): void {

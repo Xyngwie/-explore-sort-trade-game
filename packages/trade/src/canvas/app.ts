@@ -51,7 +51,7 @@ import {
 import { SortScene, armSortBackTrap, sortPopstateAction } from "@estg/sort/canvas";
 import { RestoreScene, slowPerfectBoardSide, stripInboundSearchFromLocation } from "@estg/restore/canvas";
 import { InvadeScene } from "@estg/invade/canvas";
-import { ExploreScene, drainSortieSfx, exploreBgm, inspectShieldFixture, type ContactMemo } from "@estg/explore/canvas";
+import { ExploreScene, drainSortieSfx, exploreBgm, inspectShieldFixture, loadMap3dRenderer, type ContactMemo } from "@estg/explore/canvas";
 import { mountDebugPanel, type DebugAction } from "./debug-panel";
 import { routeGameKey } from "./game-keys";
 import { DockScene, layoutDock, CANVAS_MOBILE_MAX_W } from "./dock-scene";
@@ -271,6 +271,13 @@ export function mountCanvasApp(doc: Document = document): void {
       touch: win.matchMedia?.("(pointer: coarse)").matches ?? false,
       copy: (text) => win.navigator.clipboard.writeText(text),
       openDebug: debug ? () => debugPanel?.open() : undefined,
+      // 3D sortie map (docs/3D_SORTIE_MAP_V0.md PR-2a): the toggle is drawn in the canvas on the map.
+      view3d: {
+        active: () => view3d?.activeScreen === "map",
+        shown: () => !!view3d?.toggleShown,
+        mode: () => view3d?.mode ?? "2d",
+        set: (m) => view3d?.setMode(m),
+      },
     });
     if (scene.leaveForHub) {
       // Existing main.ts: no save / unreadable checkpoint / done → the hub (replace).
@@ -462,7 +469,8 @@ export function mountCanvasApp(doc: Document = document): void {
     }
   };
 
-  // 3D base (docs/3D_BASE_V0.md PR-1, 神宮決定 2026-11-28): the probe screen only (`?view3d=probe`); null otherwise, so nothing else changes.
+  // 3D (docs/3D_BASE_V0.md PR-1, docs/3D_SORTIE_MAP_V0.md PR-2a): the sortie map has a 3D view; the probe screen stays behind `?view3d=probe`.
+  // Default 2D; the WebGL code loads only after 3D is chosen on a screen that has it.
   let view3d: View3dController | null = null;
   const surface = new CanvasSurface(canvas, {
     blocked: () => playLogBlocked(),
@@ -484,12 +492,17 @@ export function mountCanvasApp(doc: Document = document): void {
       if (current === "explore" && explore) for (const id of drainSortieSfx(explore.world)) audio?.sfx(id as SfxId);
     },
   });
-  if (new URLSearchParams(win.location.search).get("view3d") === "probe") {
+  {
+    const probe = new URLSearchParams(win.location.search).get("view3d") === "probe";
     const test = (win as unknown as { __estgView3dTest?: { allowSoftware?: boolean; fakeFrameMs?: number } }).__estgView3dTest;
     let ls: Storage | null = null, ss: Storage | null = null;
     try { ls = win.localStorage; ss = win.sessionStorage; } catch { /* private mode */ }
     view3d = new View3dController({
-      doc, storage: ls, session: ss, probe: true, invalidate: () => surface.invalidate(),
+      doc, storage: ls, session: ss, probe, invalidate: () => surface.invalidate(),
+      screen: () => (current === "explore" && explore && explore.phase === "sortie" ? {
+        id: "map", hole: explore.map, domToggle: false, clearHole: false,
+        load: () => loadMap3dRenderer().then((m) => m.map3dFactory(() => explore?.view3dSource() ?? null)),
+      } : null),
       onboarding: () => onboardingActive(loadHubSaveFromLocalStorage()?.hub ?? null),
       allowSoftware: test?.allowSoftware, fakeFrameMs: test?.fakeFrameMs,
     });
@@ -586,6 +599,8 @@ export function mountCanvasApp(doc: Document = document): void {
     invadeViewport: () => invade?.boardViewport ?? null,
     explore: () => (explore ? { phase: explore.phase, paused: explore.paused, zoom: explore.zoom, map: explore.map, clickMove: explore.clickMove, leader: { ...explore.world.leader.pos }, alive: explore.world.leader.alive, timeLeft: explore.world.timeLeft, salvaged: explore.world.salvaged, boarding: !!explore.world.boarding, inCover: explore.world.leader.inCover, engage: explore.world.invadeSector?.engage ?? null, deployed: explore.world.deployedInstanceIds, log: explore.log.rows.length, wingmen: explore.world.wingmen.map((u) => u.id), picker: explore.picker?.options.map((o) => o.label) ?? null, toast: explore.toast, note: explore.equipmentNote() } : null),
     exploreToCanvas: (x: number, y: number) => explore?.worldToCanvas(x, y) ?? null,
+    /** PR-2a: the 2D/3D toggle drawn on the sortie map (null when hidden) and what is drawn now. */
+    view3d: () => ({ toggle: explore?.view3dToggle ?? null, labels: explore?.map3dLabelCount ?? 0, mode: view3d?.mode ?? "2d", active: view3d?.activeScreen ?? null, fallback: view3d?.fallbackReason ?? null }),
     invadeCell: (sx: number, sy: number) => invade?.cellRect({ sx, sy }) ?? null,
     invadeFind: (kind: string) => invade?.board.cells.flat().find((c) => !c.blocked && (kind === "closed-safe" ? !c.open && !c.mine && !c.flagged && Math.max(Math.abs(c.sx), Math.abs(c.sy)) <= 3 : kind === "closed-any" ? !c.open && !c.mine && !c.flagged : kind === "mine" ? c.mine && !c.open : kind === "number" ? c.open && !c.mine && c.adjacent > 0 : false)) ?? null,
     restoreEdge: (i: number) => restore?.debugEdgeCenter(i) ?? null,

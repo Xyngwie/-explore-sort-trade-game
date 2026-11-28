@@ -75,6 +75,8 @@ import { CanvasLogFeed, SQUAD_ORDER_KEYS, repairRowsOf, shortcutRows, sortieHelp
 import { startSortie } from "../game/world";
 import { clampZoom, gestureDownForTap, gestureMove, gestureUp, MAP_WHEEL_STEP, newMapGestureState, withViewCamera, type MapGestureState } from "../game/mapZoom";
 import { renderWorld, isEnemySeen } from "../game/render";
+import { map3dLabels, mapViewProj, projectMap, unprojectMap } from "../game/map3d/scene";
+import { STATUS_BADGE_OUTLINE } from "../game/statusBadges";
 import { mapTargetsAt, type MapTarget } from "../ui/mapTargets";
 import { shieldGroupAt } from "../ui/shieldPanel";
 import { wallEntries } from "../game/barricades";
@@ -181,7 +183,11 @@ export type ExploreHost = {
   copy?: (text: string) => Promise<void>;
   /** Off-screen canvas for the map (absent in selftests: the map is a plain box). */
   createCanvas?: () => HTMLCanvasElement;
+  /** 3D sortie map (PR-2a). Absent = 2D only. */
+  view3d?: ExploreView3dHost;
 };
+/** What the scene needs from the app's 2D/3D controller. */
+export type ExploreView3dHost = { active(): boolean; shown(): boolean; mode(): "2d" | "3d"; set(m: "2d" | "3d"): void };
 
 export type ExploreSortieLayout = { hud: Rect; map: Rect; controls: Rect; side: boolean };
 
@@ -310,6 +316,15 @@ export class ExploreScene {
   get phase(): World["phase"] { return this.world.phase; }
   get zoom(): number { return this.currentGesture().zoom; }
   get map(): Rect { return { ...this.mapRect }; }
+  /** PR-2a: the canvas-drawn 2D/3D toggle on the sortie map (null when hidden). */
+  view3dToggle: Rect | null = null;
+  /** The sortie map is drawn in 3D now (the WebGL view is up under the map). */
+  private map3d(): boolean { return this.world.phase === "sortie" && !!this.host.view3d?.active(); }
+  /** For the 3D renderer: the world and the 2D view rectangle under the zoom on screen (null off the sortie). */
+  view3dSource(): { world: World; view: { x: number; y: number; w: number; h: number } } | null {
+    if (this.world.phase !== "sortie") return null;
+    return { world: this.world, view: withViewCamera(this.world, this.currentGesture().zoom, () => ({ ...this.world.camera })) };
+  }
   get clickMove(): { x: number; y: number } | null { return this.input.clickMove ? { ...this.input.clickMove } : null; }
 
   dispose(): void {
@@ -517,6 +532,11 @@ export class ExploreScene {
   /** Canvas point → world point under the camera in effect (call inside withViewCamera). */
   private toWorld(x: number, y: number): { x: number; y: number } {
     const r = this.mapRect, cam = this.world.camera;
+    if (this.map3d()) {
+      // 3D: the tap goes to the ground point under it (same camera as the picture).
+      const g = unprojectMap(mapViewProj(cam, r.w / r.h), r, x, y);
+      if (g) return g;
+    }
     const nx = r.w > 0 ? (x - r.x) / r.w : 0, ny = r.h > 0 ? (y - r.y) / r.h : 0;
     return { x: cam.x + nx * cam.w, y: cam.y + ny * cam.h };
   }
@@ -524,6 +544,7 @@ export class ExploreScene {
   worldToCanvas(x: number, y: number): { x: number; y: number } {
     return withViewCamera(this.world, this.currentGesture().zoom, () => {
       const r = this.mapRect, cam = this.world.camera;
+      if (this.map3d()) return projectMap(mapViewProj(cam, r.w / r.h), r, x, 0, y) ?? { x: NaN, y: NaN };
       return { x: r.x + ((x - cam.x) / cam.w) * r.w, y: r.y + ((y - cam.y) / cam.h) * r.h };
     });
   }
@@ -796,6 +817,7 @@ export class ExploreScene {
     hudTrailing?.({ x: L.hud.x + L.hud.w - 40, y: L.hud.y + 2, w: 40, h: 2 * LINE });
     this.drawMap(ui, L.map, dpr);
     ui.rawRegion("explore:map", L.map, this.mapHandler);
+    this.drawView3dToggle(ui, L.map);
     ui.scrollArea("explore:controls", L.controls, "auto", (off) => {
       const originY = L.controls.y - off;
       const pad = L.side ? 0 : 8;
@@ -842,8 +864,57 @@ export class ExploreScene {
     });
   }
 
+  /**
+   * PR-2a: 「2D｜3D」 at the map's top-right, drawn in the canvas (the sortie keeps the canvas as its only
+   * HTML control). A raw region on top of the map's, so a tap there never reaches the map. Hidden during onboarding (#332).
+   */
+  private drawView3dToggle(ui: CanvasUI, map: Rect): void {
+    const v = this.host.view3d;
+    this.view3dToggle = null;
+    if (!v || !v.shown() || this.world.phase !== "sortie" || map.w < 120) return;
+    const w = 44, h = 30, r: Rect = { x: map.x + map.w - 8 - w * 2, y: map.y + 8, w: w * 2, h };
+    this.view3dToggle = { ...r };
+    const mode = v.mode();
+    ui.panel(r, { fill: "#0d1117e6", edge: CANVAS_THEME.panelEdge, radius: 8 });
+    (["2d", "3d"] as const).forEach((m, i) => {
+      const b: Rect = { x: r.x + i * w, y: r.y, w, h };
+      if (m === mode) ui.panel({ x: b.x + 2, y: b.y + 2, w: b.w - 4, h: b.h - 4 }, { fill: "#1f6feb", radius: 6 });
+      ui.text(m === "2d" ? "2D" : "3D", b.x + w / 2, b.y + h / 2, { size: 13, weight: 600, align: "center", color: m === mode ? "#ffffff" : "#c9d1d9" });
+    });
+    ui.rawRegion("explore:view3d", r, {
+      down: (s: RawPointerSample) => { const m = s.x < r.x + w ? "2d" : "3d"; if (m !== v.mode()) v.set(m); this.host.redraw(); },
+      move: () => {}, up: () => {}, cancel: () => {},
+    });
+  }
+  /** 3D: the WebGL view is under the map; clear the map rect and write the labels on top (11: today's sizes, never hidden). */
+  private drawMap3dOverlay(ctx: CanvasRenderingContext2D, r: Rect): void {
+    ctx.save();
+    ctx.clearRect(r.x, r.y, r.w, r.h);
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
+    withViewCamera(this.world, this.currentGesture().zoom, () => {
+      const cam = this.world.camera, vp = mapViewProj(cam, r.w / r.h);
+      ctx.font = "11px sans-serif";
+      const labels = map3dLabels(this.world, (x, h, y) => projectMap(vp, r, x, h, y), r.w / cam.w, (t) => ctx.measureText(t).width);
+      this.map3dLabelCount = labels.length;
+      for (const l of labels) {
+        ctx.globalAlpha = l.alpha; ctx.font = l.font; ctx.fillStyle = l.color;
+        ctx.textAlign = l.kind === "feedback" ? "center" : "left";
+        ctx.strokeStyle = l.kind === "status" ? STATUS_BADGE_OUTLINE : "#102030";
+        ctx.lineWidth = l.kind === "status" ? 3 : 3;
+        ctx.strokeText(l.text, l.x, l.y); ctx.fillText(l.text, l.x, l.y);
+      }
+    });
+    ctx.restore();
+    ctx.strokeStyle = CANVAS_THEME.panelEdge;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  }
+  /** Verify hook: labels written by the last 3D overlay. */
+  map3dLabelCount = 0;
   private drawMap(ui: CanvasUI, r: Rect, dpr: number): void {
     const ctx = ui.context as unknown as CanvasRenderingContext2D;
+    if (this.map3d() && typeof ctx.clearRect === "function") { this.drawMap3dOverlay(ctx, r); return; }
     if (!this.host.createCanvas || typeof ctx.drawImage !== "function") {
       ui.panel(r, { fill: "#0b0f14", radius: 0 });
       return;

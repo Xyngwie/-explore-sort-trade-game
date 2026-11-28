@@ -39,17 +39,42 @@ export type Decal =
   | { kind: "rect"; x: number; z: number; w: number; d: number; color: Rgba }
   | { kind: "poly"; pts: [number, number][]; width: number; color: Rgba }
   | { kind: "line"; x0: number; z0: number; x1: number; z1: number; width: number; color: Rgba };
-export type Map3dScene = { field: { minX: number; minY: number; maxX: number; maxY: number }; decals: Decal[]; boxes: Box3[]; particles: { x: number; z: number; y: number }[] };
+export type Map3dScene = { field: { minX: number; minY: number; maxX: number; maxY: number }; decals: Decal[]; boxes: Box3[]; particles: { x: number; z: number; y: number }[]; /** 4: units fully hidden behind a placed shield, drawn as a faint see-through outline. */ xray: Box3[] };
+export type Vec3 = [number, number, number];
+
+/** Segment a→b crosses the placed shield `w` (a box WALL_H high)? Slab test in the wall's own axes. */
+export function segmentHitsWall(w: { pos: { x: number; y: number }; heading: number }, a: Vec3, b: Vec3): boolean {
+  const c = Math.cos(w.heading), s = Math.sin(w.heading);
+  const loc = (p: Vec3): Vec3 => { const x = p[0] - w.pos.x, z = p[2] - w.pos.y; return [x * c + z * s, p[1], -x * s + z * c]; };
+  const p = loc(a), q = loc(b), lo = [-4, 0, -30], hi = [4, WALL_H, 30];
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const d = q[i]! - p[i]!;
+    if (Math.abs(d) < 1e-9) { if (p[i]! < lo[i]! || p[i]! > hi[i]!) return false; continue; }
+    let ta = (lo[i]! - p[i]!) / d, tb = (hi[i]! - p[i]!) / d;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+/** 4 = A: a rover is fully hidden when every sample point on its body (top, sides, front, back) is behind some placed shield as seen from the eye. */
+export function fullyHiddenBehindWalls(walls: { pos: { x: number; y: number }; heading: number }[], eye: Vec3, pos: { x: number; y: number }, r: number): boolean {
+  if (walls.length === 0) return false;
+  const pts: Vec3[] = [[pos.x, ROVER_H, pos.y], [pos.x - r * 0.7, ROVER_H * 0.6, pos.y], [pos.x + r * 0.7, ROVER_H * 0.6, pos.y], [pos.x, ROVER_H * 0.6, pos.y - r * 0.7], [pos.x, ROVER_H * 0.6, pos.y + r * 0.7]];
+  return pts.every((p) => walls.some((w) => segmentHitsWall(w, eye, p)));
+}
 
 /* ---- sizes (docs/3D_SORTIE_MAP_V0.md §2, 暫定 ★A) ---- */
 export const ROVER_H = MECH_R * 1.6; // rover body height (2× radius ≈ 28 → a little lower reads better at 50°)
 export const RUBBLE_MAX_H = ROVER_H * 0.6; // 2: lower than a rover
-export const WALL_H = ROVER_H * 0.5; // 3: about half a rover
+export const WALL_H = ROVER_H; // 3 = B: as high as a rover (神宮決定 2026-11-28)
 export const CONTAINER = { w: 16, h: 9 }; // 5: low box, 16px
 export const SUPPLY = { w: MECH_R * SHAPE_SIZE.supply * 2, h: 7 }; // 6
 export const CIRCUIT = { w: 8, h: 5 }; // 6: one size smaller, white
 export const WRECK_H = ROVER_H * 0.35; // 6: squashed rover
-export const SHOT = 4; // 10: small 3D bead
+export const SHOT = 4;
+export const POST_H = ROVER_H * 0.4; // 15 = B: low posts // 10: small 3D bead
 export const MARKER_Y = 0; // decals lie on the ground
 
 export function rgba(hex: string, a = 1): Rgba {
@@ -94,8 +119,9 @@ const shapePts = (shape: MechShape, x: number, z: number, r: number): [number, n
   return Array.from({ length: n }, (_, i) => { const a = a0 + (Math.PI * 2 * i) / n; return [x + Math.cos(a) * r, z + Math.sin(a) * r] as [number, number]; });
 };
 
-export function buildMap3dScene(world: World, view: { x: number; y: number; w: number; h: number } = world.camera): Map3dScene {
-  const decals: Decal[] = [], boxes: Box3[] = [], particles: Map3dScene["particles"] = [];
+export function buildMap3dScene(world: World, view: { x: number; y: number; w: number; h: number } = world.camera, eye: Vec3 | null = null): Map3dScene {
+  const decals: Decal[] = [], boxes: Box3[] = [], particles: Map3dScene["particles"] = [], xray: Box3[] = [];
+  const walls = eye ? wallEntries(world).filter(([key, b]) => squadSees(world, b.pos) && shieldItem(world, key)).map(([, b]) => b) : [];
   const field = fieldRectOf(world.balance);
   const shadow = (x: number, z: number, r: number, a = 1) => decals.push({ kind: "disc", x: x + r * 0.18, z: z + r * 0.12, r: r * 1.05, color: [0, 0, 0, 0.22 * a] });
   const seenOrGhost = (kind: GhostKind, id: string, pos: { x: number; y: number }) => {
@@ -105,11 +131,14 @@ export function buildMap3dScene(world: World, view: { x: number; y: number; w: n
   };
   const rover = (x: number, z: number, r: number, body: Rgba, heading: number | null, alpha = 1) => {
     shadow(x, z, r, alpha);
+    const from = boxes.length;
     const rot = heading ?? 0, c = withA(body, alpha), dark: Rgba = [body[0] * 0.55, body[1] * 0.55, body[2] * 0.55, body[3] * alpha];
     boxes.push({ x, z, y0: 0, w: r * 1.7, d: r * 1.5, h: ROVER_H * 0.35, rot, color: dark }); // tracks
     boxes.push({ x, z, y0: ROVER_H * 0.35, w: r * 1.4, d: r * 1.2, h: ROVER_H * 0.4, rot, color: c }); // hull
     boxes.push({ x: x - Math.cos(rot) * r * 0.15, z: z - Math.sin(rot) * r * 0.15, y0: ROVER_H * 0.75, w: r * 0.8, d: r * 0.75, h: ROVER_H * 0.25, rot, color: c }); // turret
     if (heading != null) boxes.push({ x: x + Math.cos(rot) * r * 0.65, z: z + Math.sin(rot) * r * 0.65, y0: ROVER_H * 0.8, w: r * 0.9, d: r * 0.18, h: r * 0.18, rot, color: dark }); // gun
+    // 4 = A: fully hidden behind placed shields → the same boxes again as a faint see-through outline.
+    if (eye && fullyHiddenBehindWalls(walls, eye, { x, y: z }, r)) for (const b of boxes.slice(from)) xray.push({ ...b, color: [b.color[0], b.color[1], b.color[2], 0.3 * alpha] });
   };
   const markers = (u: { pos: { x: number; y: number }; heading: number }, r: number, color: string, shape: MechShape, facing: boolean) => {
     const c = rgba(color);
@@ -130,6 +159,15 @@ export function buildMap3dScene(world: World, view: { x: number; y: number; w: n
     boxes.push({ x: u.pos.x + Math.cos(u.heading) * rr, z: u.pos.y + Math.sin(u.heading) * rr, y0: 0, w: 3, d: u.radius * 2, h: ROVER_H * 0.7, rot: u.heading, color: withA(rgba("#9aa4ae"), a) });
   };
 
+  // 15 = B: low posts with a light on top, only at the camp and the return (boarding) circle.
+  const posts = (x: number, z: number, r: number, light: Rgba) => {
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n - Math.PI / 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      boxes.push({ x: px, z: pz, y0: 0, w: 3, d: 3, h: POST_H, rot: 0, color: rgba("#59636e") });
+      boxes.push({ x: px, z: pz, y0: POST_H, w: 4, d: 4, h: 3, rot: 0, color: light });
+    }
+  };
   // Cover objects (2): dashed boundary + a low heap of broken boxes.
   for (const cv of getCoverObjects(world)) {
     decals.push({ kind: "ring", x: cv.pos.x, z: cv.pos.y, r: cv.radius, width: 1, color: rgba("#8fa7b544"), dash: [5, 5] });
@@ -150,6 +188,7 @@ export function buildMap3dScene(world: World, view: { x: number; y: number; w: n
     decals.push({ kind: "ring", x: b.center.x, z: b.center.y, r: b.radius, width: 2, color: rgba(arrived ? "#3dd68c" : "#3d8bfd"), dash: [8, 6] });
     const liftEta = Math.max(0, world.balance.boardingCargoDelaySec + world.balance.boardingLiftOffDelaySec - (world.elapsed - b.requestedAt));
     const pct = extractionProgressPct(liftEta, world.balance.boardingCargoDelaySec, world.balance.boardingLiftOffDelaySec);
+    posts(b.center.x, b.center.y, b.radius, rgba(arrived ? "#3dd68c" : "#3d8bfd"));
     if (pct > 0) decals.push({ kind: "ring", x: b.center.x, z: b.center.y, r: Math.max(4, b.radius - 5), width: 4, color: rgba(arrived ? "#3dd68c" : "#7eb6ff"), a0: -Math.PI / 2, a1: -Math.PI / 2 + Math.PI * 2 * (pct / 100) });
   }
   if (world.camp) {
@@ -160,6 +199,7 @@ export function buildMap3dScene(world: World, view: { x: number; y: number; w: n
     }
     decals.push({ kind: "disc", x: c.pos.x, z: c.pos.y, r: 22, color: rgba("#c9a22744") });
     decals.push({ kind: "ring", x: c.pos.x, z: c.pos.y, r: 22, width: 2, color: rgba("#e8c547"), dash: [4, 4] });
+    posts(c.pos.x, c.pos.y, 22, rgba("#e8c547"));
   }
   // Fog (12): same cells and greys as 2D, as a grey film on the ground. Range = the view plus a margin (perspective shows a bit more).
   {
@@ -222,7 +262,7 @@ export function buildMap3dScene(world: World, view: { x: number; y: number; w: n
   }
   for (const d of world.enemySupplies ?? []) {
     const v = seenOrGhost("supply", d.id, d.pos); if (!v) continue;
-    supplyBox(v.pos.x, v.pos.y, supplyColor(d.kind), v.alpha);
+    supplyBox(v.pos.x, v.pos.y, supplyColor(d.kind ?? "ammo"), v.alpha);
   }
   for (const { pos, keys, reserved } of groundShieldGroups(world)) {
     boxes.push({ x: pos.x, z: pos.y, y0: 0, w: 18, d: 14, h: 3, rot: 0, color: withA(rgba(COLORS.wreck), reserved === keys.length ? 0.5 : 1) });
@@ -308,7 +348,7 @@ export function buildMap3dScene(world: World, view: { x: number; y: number; w: n
     if (a > 0) decals.push({ kind: "ring", x: m.pos.x, z: m.pos.y, r: world.balance.unitRadius, width: 1.5, color: [1, 107 / 255, 107 / 255, 0.85 * a] });
   }
   if (world.phase === "sortie") for (const ring of activeCommandRings(world)) decals.push({ kind: "ring", x: ring.x, z: ring.y, r: ring.radius, width: 2, color: rgba(COLORS.wingman) });
-  return { field, decals, boxes, particles };
+  return { field, decals, boxes, particles, xray };
 }
 
 /* ---- labels (11): written by the 2D overlay at today's sizes, never hidden ---- */
