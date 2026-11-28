@@ -462,7 +462,7 @@ export function mountCanvasApp(doc: Document = document): void {
     }
   };
 
-  // 3D base (docs/3D_RENDERING_PLAN_V0.md PR-1, 暫定 ★): the probe screen only (`?view3d=probe`); null otherwise, so nothing else changes.
+  // 3D base (docs/3D_BASE_V0.md PR-1, 神宮決定 2026-11-28): the probe screen only (`?view3d=probe`); null otherwise, so nothing else changes.
   let view3d: View3dController | null = null;
   const surface = new CanvasSurface(canvas, {
     blocked: () => playLogBlocked(),

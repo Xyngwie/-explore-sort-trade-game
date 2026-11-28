@@ -1,14 +1,16 @@
 import { mat4Invert, mat4LookAt, mat4Multiply, mat4Perspective, mat4Transform, type Mat4, type Vec3 } from "./mat4";
 
 /**
- * Orbit camera over the ground (y = 0 plane, y up). 神宮決定 2026-11-28 (3D_RENDERING_PLAN_V0 §10-6):
- * elevation 50° (a preset), yaw free 360°, zoom range 1–2.5 like the 2D map.
- * Built to be one of several instances (a board camera and a minimap camera each own their state) and to take the
- * car-navigation modes of a later PR without changes to this type: 自機正面 (yaw follows the leader's heading),
- * 北が上 (yaw fixed), バードビュー (a preset with a steep elevation and its own distance). PR-1 implements none of
- * the modes; `defaultYaw` is data, not a hard-coded direction.
+ * Orbit camera over the ground (y = 0 plane, y up). 神宮決定 2026-11-28 (3D_RENDERING_PLAN_V0 §10-6・表示モード):
+ * Built as several independent instances (board and minimap each own their state) and to take the later car-navigation
+ * modes without changing this type: 自機正面 (elevation 50°, yaw follows the leader's heading; the later default),
+ * 北が上 (elevation 50°, yaw held at 0), バードビュー (elevation 35°, yaw follows the leader's heading).
+ * PR-1 implements none of the modes. `defaultYaw` / `defaultElevation` are data so 「視点を戻す」 is not hard-coded
+ * north-up; the later PR will set them to the current mode's default.
  */
 export const VIEW3D_ELEVATION_RAD = (50 * Math.PI) / 180;
+/** Bird-view elevation (表示モードの細部 1 = C、神宮決定 2026-11-28): closer to the horizon than 50°, same zoom/distance. */
+export const VIEW3D_ELEVATION_BIRD_RAD = (35 * Math.PI) / 180;
 export const VIEW3D_ZOOM_MIN = 1;
 export const VIEW3D_ZOOM_MAX = 2.5;
 export const VIEW3D_FOV_RAD = (45 * Math.PI) / 180;
@@ -18,8 +20,8 @@ export const clampCameraZoom = (z: number): number => Math.min(VIEW3D_ZOOM_MAX, 
 /** Elevation and distance of a view (zoom 1 = `baseDistance`). */
 export type CameraPreset = { elevation: number; baseDistance: number };
 export const VIEW3D_PRESET_DEFAULT: CameraPreset = { elevation: VIEW3D_ELEVATION_RAD, baseDistance: 600 };
-/** Steep top-down preset for the later bird view (value is a placeholder until that PR decides it). */
-export const VIEW3D_PRESET_BIRD: CameraPreset = { elevation: (85 * Math.PI) / 180, baseDistance: 900 };
+/** Later bird view: same base distance (zoom 1 = same window size); elevation 35°. */
+export const VIEW3D_PRESET_BIRD: CameraPreset = { elevation: VIEW3D_ELEVATION_BIRD_RAD, baseDistance: VIEW3D_PRESET_DEFAULT.baseDistance };
 
 export type OrbitCamera = { target: Vec3; yaw: number; elevation: number; distance: number; baseDistance: number; defaultYaw: number; defaultElevation: number };
 

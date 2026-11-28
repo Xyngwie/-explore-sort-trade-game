@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mat4Identity, mat4Invert, mat4LookAt, mat4Multiply, mat4Perspective, mat4Transform } from "./mat4";
-import { VIEW3D_PRESET_BIRD, VIEW3D_PRESET_DEFAULT, applyCameraPreset, setCameraYawFromHeading, yawForHeading, cameraEye, cameraIsDefaultView, cameraViewProj, cameraZoom, newOrbitCamera, resetCameraView, rotateCamera, setCameraZoom, unprojectToGround, wrapYaw, VIEW3D_ELEVATION_RAD } from "./camera";
+import { VIEW3D_PRESET_BIRD, VIEW3D_PRESET_DEFAULT, applyCameraPreset, setCameraYawFromHeading, yawForHeading, cameraEye, cameraIsDefaultView, cameraViewProj, cameraZoom, newOrbitCamera, resetCameraView, rotateCamera, setCameraZoom, unprojectToGround, wrapYaw, VIEW3D_ELEVATION_BIRD_RAD, VIEW3D_ELEVATION_RAD } from "./camera";
 import {
   FrameGovernor, VIEW3D_FALLBACK_KEY, VIEW3D_PREF_KEY, contextFallback, effectiveView3d, onboardingActive, pickGlKind, readFallback, readView3dPref, toggleVisible, writeFallback, writeView3dPref,
 } from "./fallback";
@@ -47,7 +47,7 @@ const near = (a: number, b: number, e = 1e-4, m = "") => assert.ok(Math.abs(a - 
     assert.ok(fy > ay + 1e-3 && Math.abs(fx - ax) < 1e-3, `heading ${h} points up the screen`);
   }
   const bird = newOrbitCamera([0, 0, 0], 600); setCameraZoom(bird, 2); applyCameraPreset(bird, VIEW3D_PRESET_BIRD);
-  near(bird.elevation, VIEW3D_PRESET_BIRD.elevation); near(cameraZoom(bird), 2, 1e-9, "preset keeps the zoom"); near(bird.baseDistance, VIEW3D_PRESET_BIRD.baseDistance);
+  near(bird.elevation, VIEW3D_ELEVATION_BIRD_RAD); near(VIEW3D_PRESET_BIRD.elevation, (35 * Math.PI) / 180); near(cameraZoom(bird), 2, 1e-9, "preset keeps the zoom"); near(bird.baseDistance, VIEW3D_PRESET_DEFAULT.baseDistance, 1e-9, "bird view keeps the same distance");
   resetCameraView(bird); near(bird.elevation, VIEW3D_PRESET_BIRD.elevation, 1e-9, "reset keeps the preset elevation");
   applyCameraPreset(bird, VIEW3D_PRESET_DEFAULT); near(bird.elevation, VIEW3D_ELEVATION_RAD);
 }
