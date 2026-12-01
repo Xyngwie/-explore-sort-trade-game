@@ -66,7 +66,7 @@ import { squadEquipmentError, chargeMechPower,
   saveHubSaveToLocalStorage,
   shouldMarkDoneAfterTradeWrite,
   writeSortieDoneMark,
-  clearSortieCheckpoint,
+  clearSortieDoneMark,
   selectDeployableInstanceIds,
   syncMechStatus,
   spendYieldBag,
@@ -504,13 +504,13 @@ function commitHangarIngest(
   return next;
 }
 
-/** Hangar 「探索へ」 (id link-deploy) clears the done mark. Other controls do not. */
+/** Hangar 「探索へ」 (id link-deploy) clears only a done mark. Other controls do not. Mid-sortie / results stay. */
 export function onHangarExploreLink(
   controlId: string,
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null,
 ): boolean {
   if (controlId !== "link-deploy") return false;
-  clearSortieCheckpoint(storage ?? undefined);
+  clearSortieDoneMark(storage ?? undefined);
   return true;
 }
 

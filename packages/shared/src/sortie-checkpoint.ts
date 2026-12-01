@@ -97,6 +97,17 @@ export function clearSortieCheckpoint(storage?: Store | null): void {
 }
 
 /**
+ * Drop only a finished-sortie mark (`kind: "done"`). A mid-sortie or results
+ * checkpoint is left so explore can resume it (神宮決定 2026-12-02).
+ * Returns whether a done mark was there and was removed.
+ */
+export function clearSortieDoneMark(storage?: Store | null): boolean {
+  if (!isSortieDoneMark(storage)) return false;
+  discardSortieCheckpoint(storage);
+  return true;
+}
+
+/**
  * Write the temp key, read it back, then point the one checkpoint key at that
  * text. A cut before the pointer switches leaves the previous checkpoint.
  * The temp key is removed and is never treated as a save.

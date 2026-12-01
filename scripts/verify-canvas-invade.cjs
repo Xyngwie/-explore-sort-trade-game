@@ -315,6 +315,30 @@ const CONFIGS = [
       assert.ok(new URL(p.url()).pathname.endsWith("/canvas/explore/"), "探索 path");
       assert.equal((await p.evaluate(() => window.__wlCanvas.explore())).engage, "forced", "forced sortie");
       await p.waitForTimeout(400);
+
+      // Second sortie: a finished first sortie leaves kind:"done". INVADE → 出撃 must open explore
+      // (not silently return to DOCK). 神宮決定 2026-12-02.
+      await p.evaluate(() => localStorage.setItem("estg.sortieCheckpoint", JSON.stringify({ v: 1, kind: "done" })));
+      await p.goto(local + "canvas/invade/");
+      await startGame();
+      await settle();
+      assert.equal(await scene(), "invade", `${cfg.name}: back to INVADE after the first 出撃`);
+      assert.equal(await p.evaluate(() => { const v = JSON.parse(localStorage.getItem("estg.sortieCheckpoint") || "null"); return v && v.kind; }), "done", `${cfg.name}: done mark still there on INVADE`);
+      let secondId = (await region("invade:to-explore-forced")) ? "invade:to-explore-forced" : (await region("invade:to-explore")) ? "invade:to-explore" : null;
+      if (!secondId) {
+        const cell = await p.evaluate(() => window.__wlCanvas.invadeFind("closed-safe") ?? window.__wlCanvas.invadeFind("closed-any"));
+        const pt = await showCell(cell.sx, cell.sy);
+        if (cfg.touch) { await p.touchscreen.tap(pt.x, pt.y); await p.waitForTimeout(400); } else await p.mouse.click(pt.x, pt.y, { button: "right" });
+        await settle();
+        secondId = "invade:to-explore";
+      }
+      await revealI(secondId);
+      await tap(secondId);
+      await settle();
+      assert.equal(await scene(), "explore", `${cfg.name}: second INVADE 出撃 enters explore (done mark must not bounce to DOCK)`);
+      assert.ok(new URL(p.url()).pathname.endsWith("/canvas/explore/"), `${cfg.name}: second 出撃 path`);
+      assert.equal(await p.evaluate(() => { const v = JSON.parse(localStorage.getItem("estg.sortieCheckpoint") || "null"); return v && v.kind; }), null, `${cfg.name}: done mark cleared`);
+
       errors.splice(0, errors.length, ...errors.filter((e) => !/Access is denied for this document/.test(e)));
       assert.deepEqual(errors, [], `${cfg.name}: no page errors / native dialogs`);
       results.push({ config: cfg.name, result: "PASS" });

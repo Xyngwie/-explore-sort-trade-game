@@ -65,7 +65,7 @@ export function fullyHiddenBehindWalls(walls: { pos: { x: number; y: number }; h
   return pts.every((p) => walls.some((w) => segmentHitsWall(w, eye, p)));
 }
 
-/* ---- sizes (docs/3D_SORTIE_MAP_V0.md §2, 暫定 ★A) ---- */
+/* ---- sizes (docs/3D_SORTIE_MAP_V0.md §2, 神宮決定 2026-11-28) ---- */
 export const ROVER_H = MECH_R * 1.6; // rover body height (2× radius ≈ 28 → a little lower reads better at 50°)
 export const RUBBLE_MAX_H = ROVER_H * 0.6; // 2: lower than a rover
 export const WALL_H = ROVER_H; // 3 = B: as high as a rover (神宮決定 2026-11-28)
@@ -88,7 +88,7 @@ const withA = (c: Rgba, a: number): Rgba => [c[0], c[1], c[2], c[3] * a];
 /* ---- camera (shared by the renderer, the overlay and taps) ---- */
 /**
  * PR-2a static camera: looks at the centre of the 2D view rectangle (`world.camera` under the zoom),
- * 50° elevation, yaw 0 (screen up = world north, like 2D; 暫定 N1 — modes come in PR-2b), and a distance
+ * 50° elevation, yaw 0 (screen up = world north, like 2D; N1 神宮決定 2026-11-28 — modes come in PR-2b), and a distance
  * that fits the view width at the target.
  */
 export function mapCamera3d(cam: { x: number; y: number; w: number; h: number }, aspect: number): OrbitCamera {

@@ -1,3 +1,8 @@
+## INVADE からの2回目の出撃（2026-12-02・神宮決定）
+- Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃終了後の完了の印（`estg.sortieCheckpoint` `kind: "done"`）が、INVADE の「出撃」と SORTIE タブで探索を始められなくしていた不具合を直す。→ [CANVAS_UNIFIED_V0.md](CANVAS_UNIFIED_V0.md) §14.7
+  - 1. 消すもの = 完了の印だけ。結果画面と出撃の途中のチェックポイントは今どおり再開に使う（神宮決定 2026-12-02）／2. 消す入口 = INVADE の「出撃」と SORTIE タブの両方（神宮決定 2026-12-02）
+- Status: 保存形式・#332・結果と途中の再開は変更なし
+
 ## 3D 出撃地図 PR-2a（2026-11-28・神宮決定）
 - Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃地図の 3D（静止カメラ）。地図右上の「2D｜3D」（canvas に描く）・文字は 2D の層・3D のタップは地面へ → [3D_SORTIE_MAP_V0.md](3D_SORTIE_MAP_V0.md)。細部 1〜16・N1〜N5 は神宮決定 2026-11-28（3=B・15=B、N5=B、ほかは A）
 - Status: 既定 2D・2D の描画は変更なし。保存形式・チェックポイント・#332 は変更なし。カメラ操作と 3 モードは PR-2b、ミニマップは PR-2c。回答はそろった。CI が緑になったらマージ。CI への verify-3d-base / verify-3d-sortie-map 追加は、N5 の workflow scope を足してから push する
