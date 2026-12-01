@@ -344,6 +344,18 @@
   - この「仕分へ」の確認は、修正前のアプリでも通る（上のとおりプレイ記録が書き戻すため）。結果の状態を守る確認として残した。
   - 一時停止の覆いの確認は、ボタンについては修正前でも通る（接触の振り分けで覆いが先に取っていた）。ダイアログの行が止まることは selftest で確かめた。
 
+### 14.7 INVADE / SORTIE タブからの2回目の出撃（2026-12-02）
+
+出撃が終わったあと `estg.sortieCheckpoint` に残る完了の印（`kind: "done"`）を、`exploreBootFromCheckpoint` は格納庫へ戻す理由にする。canvas では `leaveForHub` で何も出さずに DOCK へ戻っていた。消していたのは格納庫の「探索へ」（`onHangarExploreLink`）だけで、INVADE の「出撃」と SORTIE タブはその印を消さず、2回目の出撃で探索が始まらなかった（U-5a 以来）。
+
+1. 消すもの = 完了の印（`kind: "done"`）だけ。結果画面と出撃の途中のチェックポイントは、今どおり再開に使う（神宮決定 2026-12-02）
+2. 消す入口 = INVADE の「出撃」と、SORTIE タブの両方（神宮決定 2026-12-02）
+
+実装：`clearSortieDoneMark`。canvas の `go` が探索へ入る直前に完了の印だけを消す。`onHangarExploreLink` も全消しからこれに変えた。導入（#332）の遷移・戻る対策、保存形式、結果・途中の再開は変更なし。
+
+検証：`sortie-checkpoint.selftest.ts`（完了の印だけ消える・途中と結果は残る）、`hangar.selftest.ts`（「探索へ」も同じ）、`verify-canvas-invade.cjs`（1回目の出撃のあと完了の印を置いて、INVADE → 出撃で探索に入る）。
+
+
 ## 16. 検証用の欄（canvas の下、2026-11-06）
 
 神宮「デバッグ関係は canvas 外の下にまとめて置いてくれる？」（2026-11-06）。本来の流れではない検証用の機能を、canvas から外して、canvas の下の HTML の欄にまとめた。

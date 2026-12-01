@@ -38,6 +38,7 @@ import {
   onboardingActive,
   playLogBlocked,
   playLogNavigate,
+  clearSortieDoneMark,
   resolveModuleBaseUrl,
   setHudTrailing,
   gameAudio,
@@ -170,6 +171,12 @@ export function mountCanvasApp(doc: Document = document): void {
   const go = (url: string) => {
     const inPage = inPageUrl(url, canvasBase(), sortBase, tradeBase, restoreBase, invadeBase, exploreBase);
     if (!inPage) { playLogNavigate(url); return; }
+    // 神宮決定 2026-12-02: entering explore (INVADE 「出撃」 / the SORTIE tab / 「探索へ」)
+    // drops only a finished-sortie done mark. Mid-sortie and results still resume.
+    const path = inPage.split("?")[0] ?? inPage;
+    if (path.endsWith("/" + CANVAS_EXPLORE_PATH) || path.endsWith("/" + CANVAS_EXPLORE_PATH.slice(0, -1))) {
+      clearSortieDoneMark();
+    }
     win.history.pushState({}, "", inPage);
     enter();
   };

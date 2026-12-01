@@ -117,6 +117,7 @@ import {
   isSortieDoneMark,
   readSortieCheckpoint,
   writeSortieDoneMark,
+  writeSortieSnapshot,
   addDestroyedGen1,
   formatCircuitBonusesJa,
   hangarEquippedCircuits,
@@ -1945,6 +1946,19 @@ console.log("trade hangar selftest: ok");
   assert.equal(isSortieDoneMark(clearStore), true);
   assert.equal(onHangarExploreLink("link-deploy", clearStore), true);
   assert.equal(readSortieCheckpoint(clearStore).status, "absent");
+
+  const midStore = memoryStorage();
+  assert.equal(writeSortieSnapshot("sortie", { n: 1 }, midStore), true);
+  assert.equal(onHangarExploreLink("link-deploy", midStore), true);
+  const mid = readSortieCheckpoint(midStore);
+  assert.equal(mid.status, "ok");
+  if (mid.status === "ok") assert.equal(mid.record.kind, "sortie", "mid-sortie checkpoint is kept");
+  const resultStore = memoryStorage();
+  assert.equal(writeSortieSnapshot("result", { n: 2 }, resultStore), true);
+  assert.equal(onHangarExploreLink("link-deploy", resultStore), true);
+  const kept = readSortieCheckpoint(resultStore);
+  assert.equal(kept.status, "ok");
+  if (kept.status === "ok") assert.equal(kept.record.kind, "result", "results checkpoint is kept");
 
   const keepStore = memoryStorage();
   assert.equal(writeSortieDoneMark(keepStore), true);

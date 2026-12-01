@@ -30,6 +30,7 @@ import {
   writeSortieCheckpoint,
   writeSortieDoneMark,
   writeSortieSnapshot,
+  clearSortieDoneMark,
 } from "./index";
 
 function mem(): Storage {
@@ -269,6 +270,30 @@ assert.equal(exploreHubUrl(), resolveModuleBaseUrl("trade"));
     }),
     false,
   );
+}
+
+
+{
+  // 神宮決定 2026-12-02: only a done mark is cleared; mid-sortie / results stay for resume.
+  const store = mem();
+  assert.equal(clearSortieDoneMark(store), false);
+  assert.equal(writeSortieDoneMark(store), true);
+  assert.equal(exploreBootFromCheckpoint(readSortieCheckpoint(store)).action, "hub");
+  assert.equal(clearSortieDoneMark(store), true);
+  assert.equal(readSortieCheckpoint(store).status, "absent");
+  assert.equal(exploreBootFromCheckpoint(readSortieCheckpoint(store)).action, "continue");
+  assert.equal(writeSortieSnapshot("sortie", { n: 1 }, store), true);
+  assert.equal(clearSortieDoneMark(store), false);
+  const mid = readSortieCheckpoint(store);
+  assert.equal(mid.status, "ok");
+  if (mid.status === "ok") assert.equal(mid.record.kind, "sortie");
+  assert.equal(exploreBootFromCheckpoint(mid).action, "sortie");
+  assert.equal(writeSortieSnapshot("result", { n: 2 }, store), true);
+  assert.equal(clearSortieDoneMark(store), false);
+  const res = readSortieCheckpoint(store);
+  assert.equal(res.status, "ok");
+  if (res.status === "ok") assert.equal(res.record.kind, "result");
+  assert.equal(exploreBootFromCheckpoint(res).action, "result");
 }
 
 console.log("shared sortie-checkpoint.selftest ok");
