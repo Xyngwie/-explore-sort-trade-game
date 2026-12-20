@@ -70,7 +70,7 @@ function mem(): Storage {
   });
 
   const snap = snapshotSortieWorld(world);
-  const restored = worldFromCheckpointBody(snap);
+  const restored = worldFromCheckpointBody(JSON.parse(JSON.stringify(snap)));
   assert(restored, "sortie snapshot restores");
   assert(JSON.stringify(snapshotSortieWorld(restored!)) === JSON.stringify(snap), "sortie restore matches");
   assert(restored!.timeLeft === world.timeLeft, "clock matches");

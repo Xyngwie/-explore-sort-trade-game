@@ -133,4 +133,22 @@ const at = (o: { x: number; y: number }, deg: number, d: number) => ({ x: o.x + 
   const ro = worldFromCheckpointBody(old)!; tickWorld(ro, 0.05, idle);
   assert.equal(squadIntel(ro).fogT.length, squadIntel(w).fogT.length, "old checkpoint gets a fog grid");
 }
+// A wide opening marks many fog cells. The checkpoint packs them so the play-log journal stays under the storage quota.
+{
+  const w = mk();
+  const seen: Record<string, number> = {};
+  for (let i = 0; i < 120000; i++) seen[String(i)] = 0;
+  squadIntel(w).fogSeen = seen;
+  const snap = snapshotSortieWorld(w) as { squadIntel: { fogSeen: { v?: number; runs?: number[] } } };
+  const packed = JSON.stringify(snap);
+  assert.ok(packed.length < 400000, `packed sortie snapshot stays small (${packed.length})`);
+  assert.equal(snap.squadIntel.fogSeen.v, 1, "wide fog is stored as runs");
+  const back = worldFromCheckpointBody(JSON.parse(packed))!;
+  assert.equal(Object.keys(squadIntel(back).fogSeen ?? {}).length, 120000, "packed fog restores every cell");
+  assert.equal(squadIntel(back).fogSeen?.["119999"], 0, "packed fog keeps the cell time");
+  const legacy = JSON.parse(packed) as { squadIntel: { fogSeen: unknown } };
+  legacy.squadIntel.fogSeen = { "3": 1.5, "4": 1.5 };
+  const old = worldFromCheckpointBody(legacy)!;
+  assert.deepEqual(squadIntel(old).fogSeen, { "3": 1.5, "4": 1.5 }, "old object fog still loads");
+}
 console.log("vision: cones, blind rear, obstacles, shared intel, 5 s last seen, no chase, enemy cones, checkpoint PASS");
