@@ -332,7 +332,11 @@ export function mountCanvasApp(doc: Document = document): void {
       if (!input.hidden) { input.blur(); input.hidden = true; }
       return;
     }
-    const r = layoutStart(frame).input;
+    const r = start.lastInput ?? layoutStart(frame).input;
+    if (start.lastInput && !start.lastInputVisible) {
+      if (!input.hidden) { input.blur(); input.hidden = true; }
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     input.hidden = false;
     input.disabled = false;
@@ -553,6 +557,40 @@ export function mountCanvasApp(doc: Document = document): void {
       surface.invalidate();
     }
   });
+  // The HTML name field sits above the canvas, so a scroll that starts on it must still move the start screen.
+  input.addEventListener("wheel", (e) => {
+    if (current !== "start") return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
+    surface.ui.wheel(surface.toCanvas(e.clientX, e.clientY), e.deltaY * unit);
+    surface.invalidate();
+  }, { passive: false });
+  let nameDrag: { id: number; y: number; scrolling: boolean } | null = null;
+  input.addEventListener("pointerdown", (e) => { nameDrag = { id: e.pointerId, y: e.clientY, scrolling: false }; });
+  input.addEventListener("pointermove", (e) => {
+    if (!nameDrag || nameDrag.id !== e.pointerId || current !== "start") return;
+    const dy = e.clientY - nameDrag.y;
+    if (!nameDrag.scrolling && Math.abs(dy) > 8) {
+      nameDrag.scrolling = true;
+      input.blur();
+      try { input.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ }
+      surface.ui.pointerDown(e.pointerId, surface.toCanvas(e.clientX, e.clientY - dy), true);
+    }
+    if (nameDrag.scrolling) {
+      surface.ui.pointerMove(e.pointerId, surface.toCanvas(e.clientX, e.clientY));
+      surface.invalidate();
+    }
+  });
+  const endNameDrag = (e: PointerEvent) => {
+    if (!nameDrag || nameDrag.id !== e.pointerId) return;
+    if (nameDrag.scrolling) {
+      surface.ui.pointerUp(e.pointerId, surface.toCanvas(e.clientX, e.clientY));
+      surface.invalidate();
+    }
+    nameDrag = null;
+  };
+  input.addEventListener("pointerup", endNameDrag);
+  input.addEventListener("pointercancel", endNameDrag);
   // SORT keys: arrows swap with the selected neighbour, Shift+arrow moves the selection.
   // 探索: the existing page's keys (CANVAS-X5), not while typing in the name field.
   // Debug area open: neither runs, and nothing calls preventDefault (Space scrolls the page).

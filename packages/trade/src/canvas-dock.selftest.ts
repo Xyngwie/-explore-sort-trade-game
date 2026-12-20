@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   CanvasUI,
   CRAFT_SIGNATURE_STORAGE_KEY,
+  type FrameInfo,
   HUB_SAVE_STORAGE_KEY,
   applyContainerBuy,
   applyResourceTrade,
@@ -217,6 +218,31 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 900], [320, 568], [280, 653
   sf.draft = "名前";
   sf.start();
   assert.match(sf.notice!, /保存できませんでした/);
+}
+
+// Start screen: the location card stays reachable on short viewports by scrolling.
+{
+  const store = new MemStore();
+  const sc = new StartScene(() => {}, store);
+  const ui = new CanvasUI({ blocked: () => false });
+  const ctx = createStubCtx();
+  const draw = (w: number, h: number) => {
+    ui.beginFrame(ctx, w, h);
+    const frame: FrameInfo = { width: w, height: h, dpr: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
+    sc.draw(ui, frame);
+    ui.endFrame();
+  };
+  for (const [w, h] of [[320, 568], [844, 390]] as const) {
+    draw(w, h); draw(w, h);
+    const acquire = () => ui.debugRegions().find((r) => r.id === "start:location:acquire");
+    if (!acquire()?.visible || (acquire()?.h ?? 0) < 20) {
+      ui.wheel({ x: w / 2, y: h / 2 }, 400);
+      draw(w, h); draw(w, h);
+    }
+    const btn = acquire();
+    assert.ok(btn, `${w}x${h}: acquire button exists`);
+    assert.ok(btn!.visible && btn!.h >= 20, `${w}x${h}: acquire button is reachable after scroll`);
+  }
 }
 
 // --- save / checkpoint compatibility ----------------------------------------------
