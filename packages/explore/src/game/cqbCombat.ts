@@ -10,7 +10,6 @@ import { WALL_HALF_THICKNESS, WALL_HALF_WIDTH, worldVector, type Barricade } fro
 import { wreckCarrierId } from "./carry";
 import { isWingmanMobileFor } from "./commandUnlock";
 import { COVER_RADIUS, getCoverObjects } from "./coverObjects";
-import { noteMoveHeading } from "./facing";
 import { segmentCircle } from "./geometry";
 import { isAutonomousLeader, isLearningWingman, readLearningAction } from "./learning";
 import { dist, type Vec2 } from "./math";
@@ -506,7 +505,8 @@ export function applyCqbFacing(world: World): void {
     if (moving) continue;
     const want = mem.faceWant ?? deadAngleFace(world, u);
     if (want == null) continue;
-    noteMoveHeading(u, want);
+    // Formation uses moveHeading. Idle muzzle aim must not rewrite the travel heading.
+    if (u.aimWant == null) u.aimWant = want;
   }
 }
 

@@ -145,6 +145,19 @@ assert.equal(BALANCE.bulletDamage != null, true);
 }
 
 {
+  const w = fixture({ wings: 1, leaderAuto: true });
+  w.leader.learningAction = "hold";
+  w.leader.learningDecisionAt = 10;
+  w.leader.moveHeading = 0;
+  w.leader.heading = 0;
+  w.wingmen[0]!.learningAction = "flee";
+  w.wingmen[0]!.learningDecisionAt = 10;
+  getCoverObjects(w).push({ id: "rock", pos: { x: 460, y: 400 }, radius: 30 });
+  for (let i = 0; i < 8; i++) tickWorld(w, 0.05, idle);
+  assert.equal(w.leader.moveHeading, 0, "idle CQB facing leaves the captain travel heading");
+}
+
+{
   const w = fixture({ wings: 1 });
   const wing = w.wingmen[0]!;
   wing.pos = { x: 300, y: 400 };
