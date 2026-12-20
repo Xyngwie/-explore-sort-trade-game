@@ -3,7 +3,14 @@
 - What: 研究リポジトリの CQB（角・向き・止まって撃つ・覗き・見張り）を探索の自律戦闘へ載せる。正本は [CQB_AUTO_COMBAT_V0.md](CQB_AUTO_COMBAT_V0.md)。問 1〜6 は回答待ちのため ★推奨で暫定実装（1=B, 2=B, 3=A, 4=A, 5=A, 6=A）
 - Why: 神宮「WRECKLINE の自動戦闘に CQB 戦術研究を組み込んでください」（2026-12-20）
 - Scope: `packages/explore` の自律移動・向き・デバッグ描画と上記文書。命中・ダメージ・射程・HP、学習行動リスト、`mechLearning`、敵 AI、研究リポジトリは変えない
-- Status: 実装・typecheck・npm test・build:explore 済み。draft PR。マージしない。localhost 出撃でデバッグ表示「単機」を確認。神宮さんの6問回答待ち（暫定★）
+- Status: 実装・typecheck・npm test・build:explore 済み。PR #385。マージしない。localhost 出撃でデバッグ表示「単機」を確認。神宮さんの6問回答待ち（暫定★）。main の位置連動資源補正を取り込んだ
+
+## 位置連動の資源補正 V0（2026-12-20・神宮依頼）
+- Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼。Automations は起動していない
+- What: 現在地周辺の駅・工業・商業・自然の件数から資源補正を掛ける。位置情報は記録しない → [LOCATION_RESOURCE_V0.md](LOCATION_RESOURCE_V0.md)
+- Why: 神宮「ログインした場所（現在地）から、周辺の産業具合や駅の数などを参考値にして、ゲーム内の資源量などを調節する仕組みを入れる」「位置情報は記録しませんというお決まりの説明書きを分かりやすく付ける」
+- Scope: `packages/shared` の計算と取得、canvas の開始画面・HUB・出撃準備、探索帰還の仕分ピース数、仕分産出。HubSave・マップ配置・ショップ価格は変えない
+- Status: `npm run typecheck` / `npm test` / 全5ビルド PASS。canvas の開始・HUB・出撃準備で説明書きと取得を確認。東京駅付近のライブ取得で「駅前エリア」と倍率を表示し、座標は保存されなかった。PR 作成。マージ・デプロイなし。スマートフォン実機 NOT_RUN
 
 ## INVADE からの2回目の出撃（2026-12-02・神宮決定）
 - Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃終了後の完了の印（`estg.sortieCheckpoint` `kind: "done"`）が、INVADE の「出撃」と SORTIE タブで探索を始められなくしていた不具合を直す。→ [CANVAS_UNIFIED_V0.md](CANVAS_UNIFIED_V0.md) §14.7
