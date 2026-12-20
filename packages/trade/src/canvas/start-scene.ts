@@ -8,7 +8,7 @@
  * changed from here (the input is not even shown once it is confirmed).
  * The only HTML control is the text field; it is hidden and blurred on start.
  */
-import { CANVAS_THEME, CIRCUIT_EDITOR_NAME_MAX, Flow, drawLocationResourceCard, sanitizeEditorName, type CanvasUI, type FrameInfo, type Rect } from "@estg/shared";
+import { CANVAS_THEME, CIRCUIT_EDITOR_NAME_MAX, Flow, drawGeminiSettingsCard, drawLocationResourceCard, sanitizeEditorName, type CanvasUI, type FrameInfo, type Rect } from "@estg/shared";
 import { isCraftSignatureLocked, loadCraftSignature, saveCraftSignatureOnce } from "../hangar";
 
 export type IdentityStore = Pick<Storage, "getItem" | "setItem">;
@@ -91,6 +91,8 @@ export class StartScene {
       if (this.notice) ui.text(this.notice, notice.x, notice.y + notice.h / 2, { size: 13, color: "#ff8b8b", maxW: notice.w });
       const loc = new Flow(ui, start.x, notice.y + notice.h + 8, start.w, 0);
       drawLocationResourceCard(ui, loc, { idPrefix: "start", onChange: () => this.onChange() });
+      loc.gap(10);
+      drawGeminiSettingsCard(ui, loc, { idPrefix: "start", onChange: () => this.onChange() });
       this.lastInput = input;
       this.lastInputVisible = input.y + input.h > 0 && input.y < frame.height;
       return loc.y + off + 16;

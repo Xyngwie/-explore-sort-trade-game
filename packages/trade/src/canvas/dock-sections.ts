@@ -16,6 +16,7 @@ import {
   SORTIE_GUARD_RETURN_KEY,
   DEBUG_FIXTURE_ACTIVE,
   drawLocationResourceCard,
+  drawGeminiSettingsCard,
   applyResourceTrade,
   drawMechGauge,
   ensureCaptainFalseOneByOne,
@@ -449,6 +450,8 @@ export class DockSections {
       c.text(`機体 ${hub.fleet.length}機（健在 ${ok}）　回路 ${hubVisibleCircuits(hub).length}枚`, { size: 12, color: CANVAS_THEME.muted });
     }).gap(10);
     drawLocationResourceCard(ui, f, { idPrefix: "dock", onChange: () => this.redraw() });
+    f.gap(10);
+    drawGeminiSettingsCard(ui, f, { idPrefix: "dock", onChange: () => this.redraw() });
     f.gap(10);
     // 次の行動4モジュール.
     const g = side ?? f;

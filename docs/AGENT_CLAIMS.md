@@ -5,9 +5,9 @@
 ## 現在の宣言
 
 - Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼
-- What: 位置連動の資源補正 V0（`docs/LOCATION_RESOURCE_V0.md`）。ブランチ `cursor/location-resource-v0-1785`
-- Why: 神宮「ログインした場所から周辺の産業具合や駅の数などを参考値にして、ゲーム内の資源量などを調節する」「位置情報は記録しませんという説明書きを付ける」（2026-12-20）
-- Scope: shared の計算・Overpass 件数取得・canvas の開始/HUB/出撃準備 UI・探索帰還ピース数と仕分産出。セーブ形式・マップ配置・ショップ価格は変えない
+- What: 僚機のリアルタイム LLM 無線 V0（`docs/WINGMAN_LLM_COMMS_V0.md`）。ブランチ `cursor/wingman-llm-comms-9aa4`
+- Why: 神宮「自動操縦僚機のリアルタイム LLM 発話システム（学習値による“魂の芽生え”表現付き）」（2026-12-20）
+- Scope: Gemini キーの localStorage 隔離、設定 UI、探索中の僚機発話と魂ティア。HubSave・学習点数・戦闘数値は変えない
 - Status: 実装・検証済み。PR 作成。マージしない
 
 ### Codex（ChatGPT）の一員・実行隊長

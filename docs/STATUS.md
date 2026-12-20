@@ -1,3 +1,10 @@
+## 僚機のリアルタイム LLM 無線 V0（2026-12-20・神宮依頼）
+- Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼。Automations は起動していない
+- What: ブラウザ内の Gemini API キーで、探索中の自動操縦僚機が学習値に応じた短い無線を話す。正本は [WINGMAN_LLM_COMMS_V0.md](WINGMAN_LLM_COMMS_V0.md)
+- Why: 神宮「自動操縦僚機のリアルタイム LLM 発話システム（学習値による“魂の芽生え”表現付き）」
+- Scope: キーの localStorage 隔離、設定 UI、探索中の発話・フォールバック、魂ティア。HubSave・学習点数・戦闘数値は変えない
+- Status: 実装・`npm run typecheck` / `npm test` / 全5ビルド PASS。canvas の開始・HUB・出撃準備で設定UI、出撃中の僚機無線をデスクトップと 390×844 / 320×568 で確認。キー未設定時は端末内フォールバック。PR 作成。マージ・デプロイなし。スマートフォン実機 NOT_RUN
+
 ## 自動戦闘への CQB 戦術 v0（2026-12-20・神宮の直接依頼）
 - Who: Cursor Cloud Agent（Grok）／神宮の直接指示。Automations は起動していない
 - What: 研究リポジトリの CQB（角・向き・止まって撃つ・覗き・見張り）を探索の自律戦闘へ載せる。正本は [CQB_AUTO_COMBAT_V0.md](CQB_AUTO_COMBAT_V0.md)。問 1〜6 は回答待ちのため ★推奨で暫定実装（1=B, 2=B, 3=A, 4=A, 5=A, 6=A）

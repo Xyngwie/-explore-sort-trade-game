@@ -42,8 +42,14 @@ import {
   sortiePausedAfter,
   stripHandoffParams,
   writeHideCheckpoint,
+  mountGeminiSettingsUi,
+  openGeminiSettingsUi,
+  GEMINI_KEY_NOTICE_JA,
+  geminiSettingsStatusJa,
   type HubSnapshot,
 } from "@estg/shared";
+import { primeWingmanComms, tickWingmanComms } from "./game/wingmanComms";
+import { wingmanRadioBannerHtml } from "./game/wingmanRadioUi";
 import {
   QUIRK_LABEL,
   STANCE_LABEL,
@@ -338,6 +344,7 @@ function flashCampToast(msg: string): void {
 
 window.addEventListener("keydown", (e) => {
   if ((e.target as Element | null)?.closest("#shield-debug-console")) return;
+  if ((e.target as Element | null)?.closest("#wl-gemini-settings")) return;
   if (sortiePaused && world.phase === "sortie") return;
   const k = e.key.toLowerCase();
   keys.add(k);
@@ -910,6 +917,9 @@ function renderDom(): void {
           }
         </table>
         <div class="row"><button type="button" id="btn-start" ${sortieEquipmentNote() ? "disabled" : ""}>出撃</button></div>
+        <p class="muted" id="gemini-settings-note">${GEMINI_KEY_NOTICE_JA}</p>
+        <p class="muted">${geminiSettingsStatusJa()}</p>
+        <div class="row"><button type="button" class="secondary" id="btn-gemini-settings">僚機無線の設定</button></div>
         ${sortieEquipmentNote() ? `<p class="warn">${escapeHtml(sortieEquipmentNote())}</p><a class="btn" id="link-guard-hub" href="${resolveModuleBaseUrl("trade")}">格納庫へ</a>` : ""}
         ${Object.values(world.mechBattery).some(b => b.activity <= 0) ? `<p class="warn" id="power-empty-presortie">活動量0の機体は出撃すると残骸になります。格納庫の各機体の「充電」で電力パーツを使って充電してください。</p>` : ""}
         ${preSortieAmmoNote ? `<p class="warn" id="ammo-short-presortie">${escapeHtml(preSortieAmmoNote)}</p>` : ""}
@@ -918,9 +928,12 @@ function renderDom(): void {
     bindDebugUnlockToggle();
     // Sortie-guard guidance（神宮決定 2026-11-01）: HUB shows where to fix it.
     document.getElementById("link-guard-hub")?.addEventListener("click", () => { try { sessionStorage.setItem(SORTIE_GUARD_RETURN_KEY, "1"); } catch { /* private mode: no banner */ } });
+    mountGeminiSettingsUi(document, () => { needsDom = true; renderDom(); });
+    document.getElementById("btn-gemini-settings")?.addEventListener("click", () => openGeminiSettingsUi(document));
     document.getElementById("btn-start")?.addEventListener("click", () => {
       if (sortieEquipmentNote()) return;
       if (!startSortie(world)) { needsDom = true; renderDom(); return; }
+      primeWingmanComms(world);
       recordPlayLogSortie(snapshotSortieWorld(world));
       armExploreSortieBack();
       needsDom = true;
@@ -1046,6 +1059,7 @@ function renderDom(): void {
       <div>
         <div class="canvas-wrap">
           <canvas id="map" width="720" height="420"></canvas>
+          ${wingmanRadioBannerHtml(world)}
           ${extractReqHudHtml()}
           ${buildKeyboardShortcutsOverlayHtml({ hidden: isShortcutsOverlayHidden(), isLocked: cmdLocked })}
         </div>
@@ -1318,6 +1332,15 @@ function paintHudOnly(): void {
     coverEl.textContent = world.leader.inCover ? "カバー ON" : "カバー OFF";
     coverEl.classList.toggle("cover-on", world.leader.inCover);
   }
+  const radioHost = document.querySelector(".canvas-wrap");
+  if (radioHost) {
+    const html = wingmanRadioBannerHtml(world);
+    const prev = document.getElementById("wingman-radio");
+    if (!html) prev?.remove();
+    else if (prev) prev.outerHTML = html;
+    else radioHost.insertAdjacentHTML("beforeend", html);
+  }
+
   const coverBtn = document.getElementById("btn-cover") as HTMLButtonElement | null;
   if (coverBtn) {
     coverBtn.textContent = world.leader.inCover ? "カバー解除" : "カバー";
@@ -1343,6 +1366,7 @@ function frame(now: number): void {
   if (!playLogBlocked() && sortieFrameShouldTick(world.phase, sortiePaused)) {
     syncMoveFromKeys();
     tickWorld(world, dt, input);
+    void tickWingmanComms(world);
     // C20-a: squad-level availability can change mid-sortie (only alive
     // wingmen count) → rebuild so hidden / shown commands stay in sync.
     if (unlockSignature() !== renderedUnlockSignature) renderDom();

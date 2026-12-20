@@ -33,6 +33,7 @@ import {
   isPerfectCircuitDebugContext,
   drawResourceHud,
   drawShellTabs,
+  mountGeminiSettingsUi,
   loadHubSaveFromLocalStorage,
   View3dController,
   onboardingActive,
@@ -504,6 +505,7 @@ export function mountCanvasApp(doc: Document = document): void {
       if (current === "explore" && explore) for (const id of drainSortieSfx(explore.world)) audio?.sfx(id as SfxId);
     },
   });
+  mountGeminiSettingsUi(doc, () => surface.invalidate());
   {
     const probe = new URLSearchParams(win.location.search).get("view3d") === "probe";
     const test = (win as unknown as { __estgView3dTest?: { allowSoftware?: boolean; fakeFrameMs?: number } }).__estgView3dTest;
@@ -605,7 +607,8 @@ export function mountCanvasApp(doc: Document = document): void {
   // 探索: the existing page's keys (CANVAS-X5), not while typing in the name field.
   // Debug area open: neither runs, and nothing calls preventDefault (Space scrolls the page).
   const onGameKey = (e: KeyboardEvent, type: "keydown" | "keyup") => routeGameKey({
-    type, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey, targetIsNameField: e.target === input,
+    type, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey,
+    targetIsNameField: e.target === input || (e.target instanceof Element && !!e.target.closest("#wl-gemini-settings")),
   }, {
     debugOpen: !!debugPanel?.isOpen, scene: current, playLogBlocked: playLogBlocked(), sort, explore,
   });

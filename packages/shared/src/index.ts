@@ -70,3 +70,6 @@ export * from "./sortie-guard-guide";
 export * from "./canvas-ui";
 export * from "./audio";
 export * from "./view3d";
+export * from "./gemini-key-store";
+export * from "./gemini-client";
+export * from "./gemini-settings-ui";
