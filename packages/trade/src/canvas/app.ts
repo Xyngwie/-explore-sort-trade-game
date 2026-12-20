@@ -566,14 +566,20 @@ export function mountCanvasApp(doc: Document = document): void {
     surface.invalidate();
   }, { passive: false });
   let nameDrag: { id: number; y: number; scrolling: boolean } | null = null;
-  input.addEventListener("pointerdown", (e) => { nameDrag = { id: e.pointerId, y: e.clientY, scrolling: false }; });
+  input.addEventListener("pointerdown", (e) => {
+    nameDrag = { id: e.pointerId, y: e.clientY, scrolling: false };
+    try { input.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ }
+  });
   input.addEventListener("pointermove", (e) => {
     if (!nameDrag || nameDrag.id !== e.pointerId || current !== "start") return;
+    if (e.pointerType === "mouse" && e.buttons === 0) {
+      endNameDrag(e);
+      return;
+    }
     const dy = e.clientY - nameDrag.y;
     if (!nameDrag.scrolling && Math.abs(dy) > 8) {
       nameDrag.scrolling = true;
       input.blur();
-      try { input.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ }
       surface.ui.pointerDown(e.pointerId, surface.toCanvas(e.clientX, e.clientY - dy), true);
     }
     if (nameDrag.scrolling) {
@@ -587,10 +593,14 @@ export function mountCanvasApp(doc: Document = document): void {
       surface.ui.pointerUp(e.pointerId, surface.toCanvas(e.clientX, e.clientY));
       surface.invalidate();
     }
+    try { if (input.hasPointerCapture(e.pointerId)) input.releasePointerCapture(e.pointerId); } catch { /* already released */ }
     nameDrag = null;
   };
   input.addEventListener("pointerup", endNameDrag);
   input.addEventListener("pointercancel", endNameDrag);
+  input.addEventListener("lostpointercapture", endNameDrag);
+  win.addEventListener("pointerup", endNameDrag);
+  win.addEventListener("pointercancel", endNameDrag);
   // SORT keys: arrows swap with the selected neighbour, Shift+arrow moves the selection.
   // 探索: the existing page's keys (CANVAS-X5), not while typing in the name field.
   // Debug area open: neither runs, and nothing calls preventDefault (Space scrolls the page).
