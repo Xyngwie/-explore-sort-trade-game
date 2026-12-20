@@ -1,3 +1,10 @@
+## 自動戦闘への CQB 戦術 v0（2026-12-20・神宮の直接依頼）
+- Who: Cursor Cloud Agent（Grok）／神宮の直接指示。Automations は起動していない
+- What: 研究リポジトリの CQB（角・向き・止まって撃つ・覗き・見張り）を探索の自律戦闘へ載せる。正本は [CQB_AUTO_COMBAT_V0.md](CQB_AUTO_COMBAT_V0.md)。問 1〜6 は回答待ちのため ★推奨で暫定実装（1=B, 2=B, 3=A, 4=A, 5=A, 6=A）
+- Why: 神宮「WRECKLINE の自動戦闘に CQB 戦術研究を組み込んでください」（2026-12-20）
+- Scope: `packages/explore` の自律移動・向き・デバッグ描画と上記文書。命中・ダメージ・射程・HP、学習行動リスト、`mechLearning`、敵 AI、研究リポジトリは変えない
+- Status: 実装・typecheck・npm test・build:explore 済み。draft PR。マージしない。localhost 出撃でデバッグ表示「単機」を確認。神宮さんの6問回答待ち（暫定★）
+
 ## INVADE からの2回目の出撃（2026-12-02・神宮決定）
 - Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃終了後の完了の印（`estg.sortieCheckpoint` `kind: "done"`）が、INVADE の「出撃」と SORTIE タブで探索を始められなくしていた不具合を直す。→ [CANVAS_UNIFIED_V0.md](CANVAS_UNIFIED_V0.md) §14.7
   - 1. 消すもの = 完了の印だけ。結果画面と出撃の途中のチェックポイントは今どおり再開に使う（神宮決定 2026-12-02）／2. 消す入口 = INVADE の「出撃」と SORTIE タブの両方（神宮決定 2026-12-02）

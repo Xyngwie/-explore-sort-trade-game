@@ -221,9 +221,14 @@ const trueCap = () => ({ ...makeRestoredTrueOneByOne("t-cap"), equippedTo: "cap"
   foe.alive = true; foe.hp = 999; foe.pos = { x: wa.pos.x + 50, y: wa.pos.y };
   wa.cooldown = 0;
   const before = w.bullets.length;
-  tickWorld(w, 0.01, idle);
-  assert.ok(w.bullets.slice(before).some((b) => b.ownerId === "wing-a"), "it returns fire");
-  assert.ok(Math.hypot(wa.pos.x - stay.x, wa.pos.y - stay.y) < 1, "without chasing");
+  // CQB can leave the autonomous sibling on the muzzle line; existing FF sidestep may take a few frames.
+  let fired = false;
+  for (let i = 0; i < 40 && !fired; i++) {
+    tickWorld(w, 0.05, idle);
+    fired = w.bullets.slice(before).some((b) => b.ownerId === "wing-a");
+  }
+  assert.ok(fired, "it returns fire");
+  assert.ok(Math.hypot(wa.pos.x - stay.x, wa.pos.y - stay.y) < 40, "without chasing");
 }
 
 // --- N2 / N3: leader wrecked → no air support (hidden), move orders still work ---

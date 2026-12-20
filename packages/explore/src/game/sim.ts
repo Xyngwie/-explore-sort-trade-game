@@ -44,6 +44,7 @@ import { angleOf, clamp, dist, dist2, norm, type Vec2 } from "./math";
 import { FIELD_EDGE, clampToField, clampToRect, fieldRectOf, isWideMap } from "./fieldBounds";
 import { enemyMoveRect, enemyNearCaptain, rebindHomeIfDisplaced } from "./enemyBehavior";
 import { obstacleMove, updateCoverMovement } from "./coverMovement";
+import { applyCqbFacing, cqbAdjustMove, isCqbUnit } from "./cqbCombat";
 import { isWingmanMobileFor } from "./commandUnlock";
 import {
   applyCollectPress,
@@ -574,6 +575,18 @@ export function tickWorld(world: World, dt: number, input: PlayerInput): void {
       ? { target: locked ? null : fallback, speed }
       : circuitLocomotion(world, leader, locked ? null : fallback, speed);
     leader.moveTarget = !input.move.x && !input.move.y && !input.clickMove && !input.fire && !input.interact ? lineClearTarget(world,leader) ?? cruise.target : cruise.target;
+    if (!manualInput && isCqbUnit(world, leader)) {
+      const focusing = world.circuitPlay?.rules === true && world.circuitPlay.order?.kind === "focus";
+      let cqbFire: Unit | null = autoIntent?.fireAt ?? null;
+      if (!autoIntent && !focusing) {
+        let best: number = world.balance.engageRange * rangeMul(world, leader.id);
+        for (const e of world.enemies) { if (!e.alive || !enemyVisibleToSquad(world, e)) continue; const d = dist(leader.pos, e.pos); if (d <= best) { best = d; cqbFire = e; } }
+        const weaponReach = world.balance.weaponRange * rangeMul(world, leader.id);
+        if (!(cqbFire && best <= weaponReach)) cqbFire = null;
+      }
+      const preserveMove = !!(lineClearTarget(world, leader) || circuitMoveTarget(world, leader));
+      leader.moveTarget = cqbAdjustMove(world, leader, leader.moveTarget, { preserveMove, fireAt: cqbFire, intent: autoIntent });
+    }
     moveToward(leader, leader.moveTarget, cruise.speed, dt, world);
     if (input.clickMove && dist(leader.pos, input.clickMove) < 4) {
       input.clickMove = null;
@@ -630,7 +643,13 @@ export function tickWorld(world: World, dt: number, input: PlayerInput): void {
       w.moveTarget = { x: w.pos.x + direction.x * reach, y: w.pos.y + direction.y * reach };
     }
     if (timedOut) w.vel = { x: 0, y: 0 };
-    else moveToward(w, w.moveTarget, cruise.speed, dt, world);
+    else {
+      if (!carrierManualMove && isCqbUnit(world, w)) {
+        const preserveMove = !!(assembly || lineClearTarget(world, w) || circuitMoveTarget(world, w));
+        w.moveTarget = cqbAdjustMove(world, w, w.moveTarget, { preserveMove, fireAt: intent.fireAt, intent });
+      }
+      moveToward(w, w.moveTarget, cruise.speed, dt, world);
+    }
     if (carrierManualMove && world.circuitPlay) {
       world.circuitPlay.wingHold ??= {};
       world.circuitPlay.wingHold[w.id] = { ...w.pos, manual: true };
@@ -654,6 +673,7 @@ export function tickWorld(world: World, dt: number, input: PlayerInput): void {
   tickShieldOperations(world);
   tickStripping(world, dt);
   tickBarricades(world,dt);
+  applyCqbFacing(world);
   updateFacing(world, dt);
   updateSquadIntel(world);
   updateSquadMemory(world);
