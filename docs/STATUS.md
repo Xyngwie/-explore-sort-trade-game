@@ -1,3 +1,10 @@
+## 自動戦闘への CQB 戦術 v0（2026-12-20・神宮の直接依頼）
+- Who: Cursor Cloud Agent（Grok）／神宮の直接指示。Automations は起動していない
+- What: 研究リポジトリの CQB（角・向き・止まって撃つ・覗き・見張り）を探索の自律戦闘へ載せる。正本は [CQB_AUTO_COMBAT_V0.md](CQB_AUTO_COMBAT_V0.md)。問 1〜6 は回答待ちのため ★推奨で暫定実装（1=B, 2=B, 3=A, 4=A, 5=A, 6=A）
+- Why: 神宮「WRECKLINE の自動戦闘に CQB 戦術研究を組み込んでください」（2026-12-20）
+- Scope: `packages/explore` の自律移動・向き・デバッグ描画と上記文書。命中・ダメージ・射程・HP、学習行動リスト、`mechLearning`、敵 AI、研究リポジトリは変えない
+- Status: 実装・typecheck・npm test・build:explore 済み。PR #385。マージしない。localhost 出撃でデバッグ表示「単機」を確認。仮決め★のまま、止まっていた銃口向きが護衛の進行方向を書き換えていた点を直した。出撃直後の広い開示で霧の記録が膨らみ、プレイログ保存が容量超過になる件はチェックポイント側で詰めて保存する（CQB 以前から main でも再現）。神宮さんの6問回答待ち（暫定★）。main の位置連動資源補正を取り込んだ
+
 ## 位置連動の資源補正 V0（2026-12-20・神宮依頼）
 - Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼。Automations は起動していない
 - What: 現在地周辺の駅・工業・商業・自然の件数から資源補正を掛ける。位置情報は記録しない → [LOCATION_RESOURCE_V0.md](LOCATION_RESOURCE_V0.md)

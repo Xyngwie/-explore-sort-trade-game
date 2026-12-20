@@ -25,6 +25,7 @@ import { enemyDisplayNameJa } from "./enemyIdentity";
 import { STATUS_BADGE_COLOR, STATUS_BADGE_OUTLINE, STATUS_BADGE_PX, wingmanStatusLine, wreckCircuitLine } from "./statusBadges";
 import { activeCommandRings } from "./platoonCommand";
 import { artVariant, drawArtMech, drawArtWreck, drawGround, drawTexture, worldText } from "./textureArt";
+import { cqbDebugMarks, cqbDebugVisible } from "./cqbCombat";
 
 export function renderWorld(
   ctx: CanvasRenderingContext2D,
@@ -556,6 +557,32 @@ export function renderWorld(
     ctx.fillText(feedbackLabel(event), x, y);
   }
   ctx.restore();
+
+  // CQB debug overlay (docs/CQB_AUTO_COMBAT_V0.md Q6 ★A): localhost / ?debug=1 only.
+  if (world.phase === "sortie" && cqbDebugVisible()) {
+    ctx.save();
+    ctx.font = "10px sans-serif";
+    ctx.lineWidth = 1;
+    for (const mark of cqbDebugMarks(world)) {
+      const unit = [world.leader, ...world.wingmen].find((u) => u.id === mark.unitId);
+      if (!unit?.alive) continue;
+      const label = mark.role === "watch" ? "見張" : mark.role === "advance" ? "前進" : "単機";
+      ctx.fillStyle = mark.peeking ? "#f0c36a" : "#9ad0b0";
+      worldText(ctx, mark.peeking ? `${label}·覗` : label, tx(unit.pos.x) - 10, ty(unit.pos.y) + unit.radius * sy + 12);
+      if (mark.corner) {
+        ctx.strokeStyle = "rgba(240,195,106,0.7)";
+        ctx.beginPath();
+        ctx.moveTo(tx(unit.pos.x), ty(unit.pos.y));
+        ctx.lineTo(tx(mark.corner.x), ty(mark.corner.y));
+        ctx.stroke();
+        ctx.fillStyle = "#f0c36a";
+        ctx.beginPath();
+        ctx.arc(tx(mark.corner.x), ty(mark.corner.y), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 
   // 2026-11-12: the issuer's range, stroked for a few seconds on the sortie map (canvas drawMap and #map both call renderWorld).
   if (world.phase === "sortie") {
