@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { createWorld, bootstrapFromSearch, startSortie } from "./game/world";
 import { attachCircuitPlay } from "./game/circuitPlay";
 import { getCoverObjects } from "./game/coverObjects";
+import { wallContact } from "./game/barricadeGeometry";
 import { tickWorld } from "./game/sim";
 import { LEARNING_ACTION_ORDER } from "./game/learning";
 import {
@@ -83,6 +84,18 @@ assert.equal(BALANCE.bulletDamage != null, true);
 {
   const w = fixture({ wings: 1 });
   const wing = w.wingmen[0]!;
+  wing.pos = { x: 300, y: 400 };
+  wing.radius = 14;
+  const wall = { pos: { x: 350, y: 400 }, heading: 0 };
+  w.barricades = { walls: { shield: wall }, jobs: {}, built: 1 };
+  assert.ok(wallContact(wall, wing.pos, { x: 1100, y: 400 }, wing.radius + 1), "the long segment hits the barricade");
+  const path = cqbCornerPath(w, wing, { x: 1100, y: 400 });
+  assert.ok(path.length >= 2, "a barricade on a long segment forces a corner route");
+}
+
+{
+  const w = fixture({ wings: 1 });
+  const wing = w.wingmen[0]!;
   wing.pos = { x: 360, y: 400 };
   wing.heading = 0;
   const enemy = w.enemies[0]!;
@@ -93,6 +106,9 @@ assert.equal(BALANCE.bulletDamage != null, true);
   const held = cqbAdjustMove(w, wing, { x: 500, y: 400 }, { fireAt: enemy, intent: { moveTarget: { x: 500, y: 400 }, fireAt: enemy, trySalvage: false } });
   assert.equal(held, null, "stop-to-shoot clears the move target while the enemy is in weapon range");
   assert.equal(cqbRoleOf(w, wing.id), "solo", "one CQB ally stays solo");
+  const sidestep = { x: 360, y: 436 };
+  const kept = cqbAdjustMove(w, wing, sidestep, { preserveMove: true, fireAt: enemy });
+  assert.deepEqual(kept, sidestep, "friendly-fire sidestep stays ahead of stop-to-shoot");
 }
 
 {

@@ -6,7 +6,7 @@
  */
 import { canvasDebugEnabled } from "@estg/shared";
 import { barricadeWorking, wallEntries } from "./barricades";
-import { WALL_HALF_THICKNESS, WALL_HALF_WIDTH, worldVector, type Barricade } from "./barricadeGeometry";
+import { WALL_HALF_THICKNESS, WALL_HALF_WIDTH, wallContact, worldVector, type Barricade } from "./barricadeGeometry";
 import { wreckCarrierId } from "./carry";
 import { isWingmanMobileFor } from "./commandUnlock";
 import { COVER_RADIUS, getCoverObjects } from "./coverObjects";
@@ -196,19 +196,8 @@ function segmentHitsCover(world: World, a: Vec2, b: Vec2, inflate: number): bool
 }
 
 function wallSegmentHit(wall: Barricade, a: Vec2, b: Vec2, inflate: number): boolean {
-  const steps = 8;
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    const c = Math.cos(wall.heading);
-    const s = Math.sin(wall.heading);
-    const lx = (p.x - wall.pos.x) * c + (p.y - wall.pos.y) * s;
-    const ly = -(p.x - wall.pos.x) * s + (p.y - wall.pos.y) * c;
-    const dx = Math.max(0, Math.abs(lx) - WALL_HALF_THICKNESS);
-    const dy = Math.max(0, Math.abs(ly) - WALL_HALF_WIDTH);
-    if (Math.hypot(dx, dy) < inflate) return true;
-  }
-  return false;
+  const hit = wallContact(wall, a, b, inflate);
+  return hit != null && hit.t > 1e-4 && hit.t < 1 - 1e-4;
 }
 
 function blocked(world: World, unit: Unit, a: Vec2, b: Vec2): boolean {
@@ -445,11 +434,11 @@ export function cqbAdjustMove(
   assignRoles(world);
   const mem = unitMem(world, unit.id);
   const fireAt = opts.fireAt ?? opts.intent?.fireAt ?? null;
-  if (fireHold(world, unit, fireAt)) {
-    mem.faceWant = fireAt ? Math.atan2(fireAt.pos.y - unit.pos.y, fireAt.pos.x - unit.pos.x) : mem.faceWant;
-    return null;
-  }
+  const holding = fireHold(world, unit, fireAt);
+  if (holding) mem.faceWant = fireAt ? Math.atan2(fireAt.pos.y - unit.pos.y, fireAt.pos.x - unit.pos.x) : mem.faceWant;
+  // Friendly-fire sidestep and other safety targets stay ahead of stop-to-shoot.
   if (opts.preserveMove) return moveTarget;
+  if (holding) return null;
 
   if (mem.role === "watch") {
     const threat = threatPos(world, unit);
