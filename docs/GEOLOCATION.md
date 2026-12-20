@@ -2,6 +2,8 @@
 
 **範囲:** 取得＋許可フローのみ。拠点ボーナス／マップシード／チェックインは後続。
 
+資源補正の V0（件数→倍率、非記録、UI）は [`LOCATION_RESOURCE_V0.md`](./LOCATION_RESOURCE_V0.md)。V0 では粗い座標を画面に出さない。
+
 ## shared API
 
 - `requestBrowserGeolocation()` → `GeoResult`

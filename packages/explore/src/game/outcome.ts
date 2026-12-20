@@ -16,7 +16,8 @@ import {
   resolveModuleBaseUrl,
   settleMechLearningOnHub,
   statusFromDurability,
-  stockFromContainers,
+  getLocationResourceModifiers,
+  scaledStockFromContainers,
   toExploreToHubWearPayload,
   type ExploreResult,
   type ExploreSortieOutcome,
@@ -62,7 +63,7 @@ export function toExploreResult(world: World): ExploreResult {
     ammoStock: world.ammoStock,
     isExtracted: world.extracted,
     salvagedContainers: salvaged,
-    totalStockPieces: stockFromContainers(salvaged),
+    totalStockPieces: scaledStockFromContainers(salvaged, getLocationResourceModifiers().containerStockMul),
   });
   return {
     carrierCapacity: state.carrierCapacity,

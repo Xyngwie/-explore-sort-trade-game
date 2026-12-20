@@ -1,3 +1,10 @@
+## 位置連動の資源補正 V0（2026-12-20・神宮依頼）
+- Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼。Automations は起動していない
+- What: 現在地周辺の駅・工業・商業・自然の件数から資源補正を掛ける。位置情報は記録しない → [LOCATION_RESOURCE_V0.md](LOCATION_RESOURCE_V0.md)
+- Why: 神宮「ログインした場所（現在地）から、周辺の産業具合や駅の数などを参考値にして、ゲーム内の資源量などを調節する仕組みを入れる」「位置情報は記録しませんというお決まりの説明書きを分かりやすく付ける」
+- Scope: `packages/shared` の計算と取得、canvas の開始画面・HUB・出撃準備、探索帰還の仕分ピース数、仕分産出。HubSave・マップ配置・ショップ価格は変えない
+- Status: `npm run typecheck` / `npm test` / 全5ビルド PASS。canvas の開始・HUB・出撃準備で説明書きと取得を確認。東京駅付近のライブ取得で「駅前エリア」と倍率を表示し、座標は保存されなかった。PR 作成。マージ・デプロイなし。スマートフォン実機 NOT_RUN
+
 ## INVADE からの2回目の出撃（2026-12-02・神宮決定）
 - Who: Grok Bot（参謀経由の神宮の指示）／ What: 出撃終了後の完了の印（`estg.sortieCheckpoint` `kind: "done"`）が、INVADE の「出撃」と SORTIE タブで探索を始められなくしていた不具合を直す。→ [CANVAS_UNIFIED_V0.md](CANVAS_UNIFIED_V0.md) §14.7
   - 1. 消すもの = 完了の印だけ。結果画面と出撃の途中のチェックポイントは今どおり再開に使う（神宮決定 2026-12-02）／2. 消す入口 = INVADE の「出撃」と SORTIE タブの両方（神宮決定 2026-12-02）

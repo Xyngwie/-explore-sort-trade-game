@@ -19,6 +19,8 @@ import {
   stockFromContainers,
   yieldBagFromClearedWithMultiplier,
   applySortYieldBonus,
+  applyLocationYieldMultipliers,
+  getLocationResourceModifiers,
   loadHubSaveFromLocalStorage,
   normalizeHubSnapshot,
   sortYieldRate,
@@ -1235,7 +1237,10 @@ export function toCraftingResult(s: RefineLive): CraftingPuzzleResult {
     s.cleared,
     craftMultiplier,
   );
-  const yieldBag = applySortYieldFromHub(baseBag);
+  const yieldBag = applyLocationYieldMultipliers(
+    applySortYieldFromHub(baseBag),
+    getLocationResourceModifiers(),
+  );
   return {
     yieldFood: s.cleared.food,
     yieldMaterial: s.cleared.material,

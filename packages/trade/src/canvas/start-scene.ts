@@ -8,7 +8,7 @@
  * changed from here (the input is not even shown once it is confirmed).
  * The only HTML control is the text field; it is hidden and blurred on start.
  */
-import { CANVAS_THEME, CIRCUIT_EDITOR_NAME_MAX, sanitizeEditorName, type CanvasUI, type FrameInfo, type Rect } from "@estg/shared";
+import { CANVAS_THEME, CIRCUIT_EDITOR_NAME_MAX, Flow, drawLocationResourceCard, sanitizeEditorName, type CanvasUI, type FrameInfo, type Rect } from "@estg/shared";
 import { isCraftSignatureLocked, loadCraftSignature, saveCraftSignatureOnce } from "../hangar";
 
 export type IdentityStore = Pick<Storage, "getItem" | "setItem">;
@@ -51,6 +51,8 @@ export function layoutStart(frame: Pick<FrameInfo, "width" | "height" | "insets"
 export class StartScene {
   draft = "";
   notice: string | null = null;
+  /** Called after location acquire / reset so the canvas can redraw. */
+  onChange: () => void = () => {};
   constructor(private readonly onStart: (name: string) => void, private readonly store?: IdentityStore | null) {}
   get locked(): boolean { return isCraftSignatureLocked(this.store); }
   get lockedName(): string { return loadCraftSignature(this.store); }
@@ -78,5 +80,7 @@ export class StartScene {
     }
     ui.button("start:go", L.start, "開始", { variant: "primary", fontSize: 17, onActivate: () => this.start() });
     if (this.notice) ui.text(this.notice, L.notice.x, L.notice.y + L.notice.h / 2, { size: 13, color: "#ff8b8b", maxW: L.notice.w });
+    const loc = new Flow(ui, L.start.x, L.notice.y + L.notice.h + 8, L.start.w, 0);
+    drawLocationResourceCard(ui, loc, { idPrefix: "start", onChange: () => this.onChange() });
   }
 }
