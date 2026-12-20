@@ -61,26 +61,39 @@ export class StartScene {
     if (r.ok) { this.notice = null; this.onStart(r.name); }
     else this.notice = r.notice;
   }
+  /** HTML name field follows the scrolled canvas input rect. */
+  lastInput: Rect | null = null;
+  lastInputVisible = false;
+
   draw(ui: CanvasUI, frame: FrameInfo): void {
     const ctx = ui.context;
-    const L = layoutStart(frame);
     ctx.fillStyle = CANVAS_THEME.bg;
     ctx.fillRect(0, 0, frame.width, frame.height);
-    ui.text("WRECKLINE", L.title.x, L.title.y + 20, { size: 26, weight: 700 });
-    ui.text("BASE HUB（canvas 試作・第1段階）", L.title.x, L.title.y + 46, { size: 13, color: CANVAS_THEME.muted, maxW: L.title.w });
-    ui.text(NAME_LABEL, L.label.x, L.label.y + L.label.h / 2, { size: 13, color: CANVAS_THEME.muted, maxW: L.label.w });
-    if (this.locked) {
-      ui.panel(L.input, { radius: 8 });
-      ui.text(this.lockedName, L.input.x + 12, L.input.y + L.input.h / 2, { size: 17, weight: 600, maxW: L.input.w - 24 });
-      ui.text(NAME_LOCKED_NOTE, L.note.x, L.note.y + L.note.h / 2, { size: 12, color: CANVAS_THEME.faint, maxW: L.note.w });
-    } else {
-      // The HTML text field is laid over L.input (see app.ts); draw its frame only.
-      ui.panel(L.input, { radius: 8, fill: CANVAS_THEME.bg, edge: "#484f58" });
-      ui.text(`${NAME_FIRST_NOTE}（${CIRCUIT_EDITOR_NAME_MAX}文字まで）`, L.note.x, L.note.y + L.note.h / 2, { size: 12, color: CANVAS_THEME.faint, maxW: L.note.w });
-    }
-    ui.button("start:go", L.start, "開始", { variant: "primary", fontSize: 17, onActivate: () => this.start() });
-    if (this.notice) ui.text(this.notice, L.notice.x, L.notice.y + L.notice.h / 2, { size: 13, color: "#ff8b8b", maxW: L.notice.w });
-    const loc = new Flow(ui, L.start.x, L.notice.y + L.notice.h + 8, L.start.w, 0);
-    drawLocationResourceCard(ui, loc, { idPrefix: "start", onChange: () => this.onChange() });
+    const area: Rect = { x: 0, y: 0, w: frame.width, h: frame.height };
+    ui.scrollArea("start", area, "auto", (off) => {
+      const L = layoutStart(frame);
+      const shift = (r: Rect): Rect => ({ ...r, y: r.y - off });
+      const title = shift(L.title), label = shift(L.label), input = shift(L.input);
+      const note = shift(L.note), start = shift(L.start), notice = shift(L.notice);
+      ui.text("WRECKLINE", title.x, title.y + 20, { size: 26, weight: 700 });
+      ui.text("BASE HUB（canvas 試作・第1段階）", title.x, title.y + 46, { size: 13, color: CANVAS_THEME.muted, maxW: title.w });
+      ui.text(NAME_LABEL, label.x, label.y + label.h / 2, { size: 13, color: CANVAS_THEME.muted, maxW: label.w });
+      if (this.locked) {
+        ui.panel(input, { radius: 8 });
+        ui.text(this.lockedName, input.x + 12, input.y + input.h / 2, { size: 17, weight: 600, maxW: input.w - 24 });
+        ui.text(NAME_LOCKED_NOTE, note.x, note.y + note.h / 2, { size: 12, color: CANVAS_THEME.faint, maxW: note.w });
+      } else {
+        // The HTML text field is laid over the scrolled input (see app.ts); draw its frame only.
+        ui.panel(input, { radius: 8, fill: CANVAS_THEME.bg, edge: "#484f58" });
+        ui.text(`${NAME_FIRST_NOTE}（${CIRCUIT_EDITOR_NAME_MAX}文字まで）`, note.x, note.y + note.h / 2, { size: 12, color: CANVAS_THEME.faint, maxW: note.w });
+      }
+      ui.button("start:go", start, "開始", { variant: "primary", fontSize: 17, onActivate: () => this.start() });
+      if (this.notice) ui.text(this.notice, notice.x, notice.y + notice.h / 2, { size: 13, color: "#ff8b8b", maxW: notice.w });
+      const loc = new Flow(ui, start.x, notice.y + notice.h + 8, start.w, 0);
+      drawLocationResourceCard(ui, loc, { idPrefix: "start", onChange: () => this.onChange() });
+      this.lastInput = input;
+      this.lastInputVisible = input.y + input.h > 0 && input.y < frame.height;
+      return loc.y + off + 16;
+    });
   }
 }
