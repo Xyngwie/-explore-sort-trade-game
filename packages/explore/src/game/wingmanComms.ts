@@ -137,7 +137,7 @@ function livingSpeakers(world: World): Unit[] {
 function cellsOf(world: World, unit: Unit) {
   const id = unit.instanceId?.trim();
   if (!id) return [];
-  return world.mechLearningWork?.[id] ?? [];
+  return [...(world.mechLearningWork?.[id] ?? []), ...(world.mechCommandWork?.[id] ?? [])];
 }
 
 function ammoCapOf(world: World, unit: Unit): number {
@@ -164,7 +164,7 @@ export function detectWingmanTrigger(world: World, unit: Unit, prev: PrevSense |
   if (now.ammo <= 6 || (cap > 0 && now.ammo / cap <= 0.25)) return "ammo";
   if (prev && now.salvaged > prev.salvaged) return "salvage";
   if (now.enemies === 0) return "quiet";
-  return "quiet";
+  return null;
 }
 
 function pickSpeaker(world: World, mem: CommsMem): { unit: Unit; trigger: WingmanCommsTrigger } | null {
@@ -334,6 +334,7 @@ export function markWingmanCommsSpoken(world: World, elapsed: number): void {
 }
 
 function speakFallback(world: World, mem: CommsMem, unit: Unit, trigger: WingmanCommsTrigger): void {
+  if (!unit.alive || world.phase !== "sortie") return;
   const snap = snapshotWingmanComms(world, unit, trigger, mem.history);
   publish(world, mem, unit, fallbackWingmanLine(snap.tier, trigger, mem.history, mem.speakCount), "fallback");
 }
@@ -347,7 +348,7 @@ async function speakLlm(world: World, mem: CommsMem, unit: Unit, trigger: Wingma
       prompt: buildWingmanCommsPrompt(snap),
       fetchImpl: hooks.fetchImpl,
     });
-    if (world.phase !== "sortie") return;
+    if (world.phase !== "sortie" || !unit.alive) return;
     if (result.ok && !mem.history.includes(result.text)) {
       publish(world, mem, unit, result.text, "llm");
       return;
@@ -357,7 +358,7 @@ async function speakLlm(world: World, mem: CommsMem, unit: Unit, trigger: Wingma
   } finally {
     mem.inFlight = false;
   }
-  if (world.phase !== "sortie") return;
+  if (world.phase !== "sortie" || !unit.alive) return;
   speakFallback(world, mem, unit, trigger);
 }
 

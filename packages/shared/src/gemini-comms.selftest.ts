@@ -81,6 +81,8 @@ assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 96);
       seenUrl = String(input);
       seenHeaders = init.headers as Record<string, string>;
       assert.equal(String(init.body).includes(secret), false, "key stays out of the JSON body");
+      const body = JSON.parse(String(init.body)) as { generationConfig?: { thinkingConfig?: { thinkingBudget?: number } } };
+      assert.equal(body.generationConfig?.thinkingConfig?.thinkingBudget, 0, "thinking is off so the token cap covers the reply");
       return {
         ok: true,
         json: async () => ({ candidates: [{ content: { parts: [{ text: "接続できました" }] } }] }),

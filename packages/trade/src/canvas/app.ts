@@ -607,7 +607,8 @@ export function mountCanvasApp(doc: Document = document): void {
   // 探索: the existing page's keys (CANVAS-X5), not while typing in the name field.
   // Debug area open: neither runs, and nothing calls preventDefault (Space scrolls the page).
   const onGameKey = (e: KeyboardEvent, type: "keydown" | "keyup") => routeGameKey({
-    type, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey, targetIsNameField: e.target === input,
+    type, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey,
+    targetIsNameField: e.target === input || (e.target instanceof Element && !!e.target.closest("#wl-gemini-settings")),
   }, {
     debugOpen: !!debugPanel?.isOpen, scene: current, playLogBlocked: playLogBlocked(), sort, explore,
   });

@@ -7,9 +7,11 @@ import {
   writeGeminiApiKey,
 } from "@estg/shared";
 import { createWorld, bootstrapFromSearch, startSortie } from "./game/world";
+import { updateSquadIntel } from "./game/vision";
 import {
   buildWingmanCommsPrompt,
   currentWingmanRadio,
+  detectWingmanTrigger,
   fallbackWingmanLine,
   setWingmanCommsHooks,
   snapshotWingmanComms,
@@ -159,6 +161,52 @@ function sortieWorld() {
   const snap = snapshotWingmanComms(w, wing, "quiet", []);
   assert.equal(snap.learningValue, 200);
   assert.equal(snap.tier, 3);
+}
+
+{
+  const w = sortieWorld();
+  const wing = w.wingmen[0]!;
+  w.mechLearningWork = { [wing.instanceId!]: [] };
+  w.mechCommandWork = { [wing.instanceId!]: [{ ledger: "command", stance: "raid", subject: "none", tries: 200 }] };
+  const snap = snapshotWingmanComms(w, wing, "quiet", []);
+  assert.equal(snap.learningValue, 200, "command tries count toward the soul tier");
+  assert.equal(snap.tier, 3);
+}
+
+{
+  const w = sortieWorld();
+  const wing = w.wingmen[0]!;
+  const foe = w.enemies[0]!;
+  foe.alive = true;
+  foe.hp = foe.maxHp;
+  foe.pos = { x: wing.pos.x + 40, y: wing.pos.y };
+  updateSquadIntel(w);
+  wing.hitWarnT = 0;
+  wing.engageWarnT = 0;
+  if (wing.instanceId) w.currentAmmo[wing.instanceId] = 28;
+  const trigger = detectWingmanTrigger(w, wing, { hp: wing.hp, ammo: 28, salvaged: wing.salvagedCount, wrecks: 0, enemies: 1 });
+  assert.equal(trigger, null, "a still-visible enemy is not a quiet patrol");
+}
+
+{
+  const store = new MemStore();
+  writeGeminiApiKey("dead-speaker-key-1234", store);
+  let release: ((value: Response) => void) | null = null;
+  setWingmanCommsHooks({
+    store,
+    cooldownSec: 1,
+    fetchImpl: () => new Promise<Response>((resolve) => { release = resolve; }),
+  });
+  const w = sortieWorld();
+  const pending = tickWingmanComms(w);
+  await Promise.resolve();
+  for (const wing of w.wingmen) { wing.alive = false; wing.hp = 0; }
+  release!({
+    ok: true,
+    json: async () => ({ candidates: [{ content: { parts: [{ text: "まだ動ける。" }] } }] }),
+  } as Response);
+  await pending;
+  assert.equal(currentWingmanRadio(w), null, "a destroyed wingman does not publish after the request");
 }
 
 setWingmanCommsHooks(null);

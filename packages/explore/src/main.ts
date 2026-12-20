@@ -344,6 +344,7 @@ function flashCampToast(msg: string): void {
 
 window.addEventListener("keydown", (e) => {
   if ((e.target as Element | null)?.closest("#shield-debug-console")) return;
+  if ((e.target as Element | null)?.closest("#wl-gemini-settings")) return;
   if (sortiePaused && world.phase === "sortie") return;
   const k = e.key.toLowerCase();
   keys.add(k);

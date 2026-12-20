@@ -92,6 +92,8 @@ function bindOverlay(doc: Document, root: HTMLElement): void {
   root.addEventListener("click", (e) => {
     if (e.target === root) closeGeminiSettingsUi(doc);
   });
+  root.addEventListener("keydown", (e) => { e.stopPropagation(); });
+  root.addEventListener("keyup", (e) => { e.stopPropagation(); });
   root.querySelector("#wl-gem-save")?.addEventListener("click", () => {
     const input = root.querySelector("#wl-gem-key") as HTMLInputElement | null;
     const value = input?.value ?? "";

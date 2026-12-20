@@ -80,6 +80,9 @@ export async function generateGeminiText(opts: {
         generationConfig: {
           maxOutputTokens: opts.maxOutputTokens ?? GEMINI_MAX_OUTPUT_TOKENS,
           temperature: 0.9,
+          // gemini-2.5-flash counts thinking tokens against maxOutputTokens.
+          // Radio lines are short, so thinking is turned off.
+          thinkingConfig: { thinkingBudget: 0 },
         },
       }),
       signal: ctrl?.signal,
