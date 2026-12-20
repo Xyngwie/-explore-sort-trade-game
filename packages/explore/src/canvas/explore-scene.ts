@@ -49,6 +49,7 @@ import {
   type CanvasUI,
   Flow,
   drawMechGauge,
+  drawLocationResourceCard,
   wrapText,
   type FlowButton,
   type HubSnapshot,
@@ -719,6 +720,8 @@ export class ExploreScene {
     }
     if (Object.values(w.mechBattery).some((b) => b.activity <= 0)) f.gap(6).text("活動量0の機体は出撃すると残骸になります。格納庫の各機体の「充電」で電力パーツを使って充電してください。", { color: "#d29922" });
     if (this.preSortieAmmoNote) f.gap(6).text(this.preSortieAmmoNote, { color: "#d29922" });
+    f.gap(10);
+    drawLocationResourceCard(ui, f, { idPrefix: "explore", onChange: () => this.host.redraw() });
     f.gap(10).buttons([{ id: "explore:detail", label: "詳細", sub: "部隊・弾・脅威・操作の説明", w: f.w, onActivate: () => this.setPageDetail(true) }]);
     this.drawDebugOpener(f);
   }

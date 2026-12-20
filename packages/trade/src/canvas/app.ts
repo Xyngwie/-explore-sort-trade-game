@@ -324,6 +324,7 @@ export function mountCanvasApp(doc: Document = document): void {
     input.disabled = true;
     enter();
   });
+  start.onChange = () => surface.invalidate();
 
   const placeInput = (frame: FrameInfo) => {
     const show = current === "start" && !start.locked;
