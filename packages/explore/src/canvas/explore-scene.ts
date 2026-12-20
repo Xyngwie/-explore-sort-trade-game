@@ -50,6 +50,7 @@ import {
   Flow,
   drawMechGauge,
   drawLocationResourceCard,
+  drawGeminiSettingsCard,
   wrapText,
   type FlowButton,
   type HubSnapshot,
@@ -74,6 +75,8 @@ import { COMMAND_UNLOCK_MODE_LABEL, isDebugUnlockToggleVisible, writeDebugComman
 import { attachCircuitPlay } from "../game/circuitPlay";
 import { CanvasLogFeed, SQUAD_ORDER_KEYS, repairRowsOf, shortcutRows, sortieHelpText, wingStatus } from "./explore-panels";
 import { startSortie } from "../game/world";
+import { primeWingmanComms, tickWingmanComms } from "../game/wingmanComms";
+import { drawWingmanRadioBanner, wingmanRadioHudLine, wingmanRadioUsesHud } from "../game/wingmanRadioUi";
 import { clampZoom, gestureDownForTap, gestureMove, gestureUp, MAP_WHEEL_STEP, newMapGestureState, withViewCamera, type MapGestureState } from "../game/mapZoom";
 import { renderWorld, isEnemySeen } from "../game/render";
 import { map3dLabels, mapViewProj, projectMap, unprojectMap } from "../game/map3d/scene";
@@ -377,6 +380,7 @@ export class ExploreScene {
     if (!playLogBlocked() && sortieFrameShouldTick(this.world.phase, this.paused)) {
       this.syncMoveFromKeys();
       tickWorld(this.world, dt, this.input);
+      void tickWingmanComms(this.world);
       for (const message of takeShieldNotices(this.world)) this.flash(message);
       changed = true;
     }
@@ -498,6 +502,7 @@ export class ExploreScene {
     if (playLogBlocked() || this.world.phase !== "briefing") return;
     if (this.equipmentNote()) return;
     if (!startSortie(this.world)) { this.host.redraw(); return; }
+    primeWingmanComms(this.world);
     recordPlayLogSortie(snapshotSortieWorld(this.world));
     this.armBack();
     this.phaseWatch.markRendered(this.world.phase);
@@ -722,6 +727,8 @@ export class ExploreScene {
     if (this.preSortieAmmoNote) f.gap(6).text(this.preSortieAmmoNote, { color: "#d29922" });
     f.gap(10);
     drawLocationResourceCard(ui, f, { idPrefix: "explore", onChange: () => this.host.redraw() });
+    f.gap(10);
+    drawGeminiSettingsCard(ui, f, { idPrefix: "explore", onChange: () => this.host.redraw() });
     f.gap(10).buttons([{ id: "explore:detail", label: "詳細", sub: "部隊・弾・脅威・操作の説明", w: f.w, onActivate: () => this.setPageDetail(true) }]);
     this.drawDebugOpener(f);
   }
@@ -813,7 +820,12 @@ export class ExploreScene {
   drawSortie(ui: CanvasUI, area: Rect, dpr: number, hudTrailing?: (r: Rect) => void): void {
     const ctx = ui.context;
     const lines = this.hudLines();
-    const L = layoutExploreSortie(area, lines.length);
+    const radioHud = wingmanRadioHudLine(this.world);
+    let L = layoutExploreSortie(area, lines.length);
+    if (radioHud && wingmanRadioUsesHud(L.map)) {
+      lines.push({ text: radioHud, weight: 600 });
+      L = layoutExploreSortie(area, lines.length);
+    }
     this.mapRect = L.map;
     const trailW = hudTrailing ? 44 : 0;
     lines.forEach((l, i) => ui.text(l.text, L.hud.x, L.hud.y + 8 + i * LINE + LINE / 2, { size: 12, color: l.color, weight: l.weight, maxW: L.hud.w - (i < 2 ? trailW : 0) }));
@@ -821,6 +833,7 @@ export class ExploreScene {
     this.drawMap(ui, L.map, dpr);
     ui.rawRegion("explore:map", L.map, this.mapHandler);
     this.drawView3dToggle(ui, L.map);
+    drawWingmanRadioBanner(ui, this.world, L.map);
     ui.scrollArea("explore:controls", L.controls, "auto", (off) => {
       const originY = L.controls.y - off;
       const pad = L.side ? 0 : 8;

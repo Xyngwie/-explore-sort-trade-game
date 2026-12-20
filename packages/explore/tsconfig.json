@@ -57,6 +57,7 @@
     "src/sceneAudio.selftest.ts",
     "src/wreckSupplies.selftest.ts",
     "src/canvas-explore.selftest.ts",
-    "src/textureArt.selftest.ts"
+    "src/textureArt.selftest.ts",
+    "src/wingmanComms.selftest.ts"
   ]
 }

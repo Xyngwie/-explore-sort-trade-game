@@ -33,6 +33,7 @@ import {
   isPerfectCircuitDebugContext,
   drawResourceHud,
   drawShellTabs,
+  mountGeminiSettingsUi,
   loadHubSaveFromLocalStorage,
   View3dController,
   onboardingActive,
@@ -504,6 +505,7 @@ export function mountCanvasApp(doc: Document = document): void {
       if (current === "explore" && explore) for (const id of drainSortieSfx(explore.world)) audio?.sfx(id as SfxId);
     },
   });
+  mountGeminiSettingsUi(doc, () => surface.invalidate());
   {
     const probe = new URLSearchParams(win.location.search).get("view3d") === "probe";
     const test = (win as unknown as { __estgView3dTest?: { allowSoftware?: boolean; fakeFrameMs?: number } }).__estgView3dTest;

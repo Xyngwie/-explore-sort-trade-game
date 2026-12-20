@@ -1,3 +1,10 @@
+## 僚機のリアルタイム LLM 無線 V0（2026-12-20・神宮依頼）
+- Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼。Automations は起動していない
+- What: ブラウザ内の Gemini API キーで、探索中の自動操縦僚機が学習値に応じた短い無線を話す。正本は [WINGMAN_LLM_COMMS_V0.md](WINGMAN_LLM_COMMS_V0.md)
+- Why: 神宮「自動操縦僚機のリアルタイム LLM 発話システム（学習値による“魂の芽生え”表現付き）」
+- Scope: キーの localStorage 隔離、設定 UI、探索中の発話・フォールバック、魂ティア。HubSave・学習点数・戦闘数値は変えない
+- Status: 実装・`npm run typecheck` / `npm test` / 全5ビルド PASS。canvas の開始・HUB・出撃準備で設定UI、出撃中の僚機無線をデスクトップと 390×844 / 320×568 で確認。キー未設定時は端末内フォールバック。PR 作成。マージ・デプロイなし。スマートフォン実機 NOT_RUN
+
 ## 位置連動の資源補正 V0（2026-12-20・神宮依頼）
 - Who: Cursor Cloud Agent（Grok）/ 神宮の直接依頼。Automations は起動していない
 - What: 現在地周辺の駅・工業・商業・自然の件数から資源補正を掛ける。位置情報は記録しない → [LOCATION_RESOURCE_V0.md](LOCATION_RESOURCE_V0.md)
