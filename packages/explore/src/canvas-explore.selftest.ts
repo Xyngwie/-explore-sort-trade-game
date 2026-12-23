@@ -90,7 +90,7 @@ const press = (id: string) => {
 };
 draw(); draw();
 assert.ok(ctx.texts.includes("出撃"), "briefing shows 出撃");
-assert.ok(ctx.texts.some((t) => t.includes("位置情報は記録・保存しません")), "briefing shows the location privacy notice");
+assert.ok(ctx.texts.join("").includes("現在地の利用は任意です。周辺の施設数を調べるため、緯度・経度を外部の地図サービス（Overpass API）に送信します。WRECKLINEには座標を保存しません。利用しなくても標準の資源量で遊べます。"), "briefing shows the location privacy notice");
 // CANVAS-G3: the briefing shows 出撃 and the warnings; the table is under 詳細.
 assert.equal(ctx.texts.includes("積載上限"), false, "the table is not on the briefing");
 press("explore:detail"); draw(); draw();

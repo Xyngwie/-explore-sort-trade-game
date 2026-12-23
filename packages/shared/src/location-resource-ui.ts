@@ -13,7 +13,7 @@ import {
 } from "./location-resource-runtime";
 
 export const LOCATION_PRIVACY_NOTICE_JA =
-  "位置情報は記録・保存しません（周辺の駅数や産業傾向から資源補正を計算するためだけに一時利用し、座標は保存せず破棄します）";
+  "現在地の利用は任意です。周辺の施設数を調べるため、緯度・経度を外部の地図サービス（Overpass API）に送信します。WRECKLINEには座標を保存しません。利用しなくても標準の資源量で遊べます。";
 
 export const LOCATION_ACQUIRE_LABEL_JA = "現在地から資源傾向を取得";
 export const LOCATION_RESET_LABEL_JA = "標準に戻す";
