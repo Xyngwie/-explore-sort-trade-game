@@ -227,6 +227,7 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 900], [320, 568], [280, 653
   const ui = new CanvasUI({ blocked: () => false });
   const ctx = createStubCtx();
   const draw = (w: number, h: number) => {
+    ctx.texts.length = 0;
     ui.beginFrame(ctx, w, h);
     const frame: FrameInfo = { width: w, height: h, dpr: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
     sc.draw(ui, frame);
@@ -234,6 +235,7 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 900], [320, 568], [280, 653
   };
   for (const [w, h] of [[320, 568], [844, 390]] as const) {
     draw(w, h); draw(w, h);
+    assert.ok(ctx.texts.join("").includes("現在地の利用は任意です。周辺の施設数を調べるため、緯度・経度を外部の地図サービス（Overpass API）に送信します。WRECKLINEには座標を保存しません。利用しなくても標準の資源量で遊べます。"), `${w}x${h}: start shows the location privacy notice`);
     const acquire = () => ui.debugRegions().find((r) => r.id === "start:location:acquire");
     if (!acquire()?.visible || (acquire()?.h ?? 0) < 20) {
       ui.wheel({ x: w / 2, y: h / 2 }, 400);

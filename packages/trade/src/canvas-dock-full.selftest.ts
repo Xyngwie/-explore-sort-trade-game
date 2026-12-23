@@ -100,7 +100,7 @@ const hubIds = regions().filter((r) => r.id.startsWith("dock:")).map((r) => r.id
 assert.deepEqual(hubIds.filter((x) => x.startsWith("dock:nav:")).sort(), ["dock:nav:A", "dock:nav:I", "dock:nav:M", "dock:nav:S", "dock:nav:T"], "H: 所持資産 + 売買・仕分・整備・侵略");
 assert.equal(hubIds.some((x) => /:(buy|sell|repair|scrap|equip|select|step)/.test(x)), false, "H has no work buttons");
 for (const t of ["所持資産", "売買", "仕分", "整備", "侵略"]) assert.ok(ctx.texts.includes(t), t);
-assert.ok(ctx.texts.some((t) => t.includes("位置情報は記録・保存しません")), "HUB shows the location privacy notice");
+assert.ok(ctx.texts.join("").includes("現在地の利用は任意です。周辺の施設数を調べるため、緯度・経度を外部の地図サービス（Overpass API）に送信します。WRECKLINEには座標を保存しません。利用しなくても標準の資源量で遊べます。"), "HUB shows the location privacy notice");
 assert.ok(regions().some((r) => r.id === "dock:location:acquire"), "HUB has the location acquire button");
 // PC 1200px+: the HUB is 2 columns (CANVAS-PR2 暫定 ★A); the 4 modules are on the right.
 frame = { ...frame, width: 1280, height: 900 }; draw(); draw();
